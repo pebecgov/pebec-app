@@ -75,7 +75,7 @@ export default function SendLetterModal({
           <strong>PEBEC</strong> was established with a dual mandate to remove bureaucratic and legislative constraints to doing business and to improve the perception of Nigeria's business climate.
         </p>
         <p>
-          We understand the urgency of this matter and will keep you informed of any developments. If <strong>${companyName}</strong> wishes to make further inquiries or provide additional input, please send an email to <a href="mailto:infor@pebec.gov.ng">infor@pebec.gov.ng</a> or call 08075079164.
+          We understand the urgency of this matter and will keep you informed of any developments. If <strong>${companyName}</strong> wishes to make further inquiries or provide additional input, please send an email to <a href="mailto:info@pebec.gov.ng">info@pebec.gov.ng</a> or call 08075079164.
         </p>
         <p>Please accept the assurance of my best regards.</p>
         <p><strong>For: Presidential Enabling Business Environment Council (PEBEC)</strong></p>
