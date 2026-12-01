@@ -5,13 +5,13 @@ import React, { useState } from "react";
 import { members } from "@/lib/members";
 const memberBadges = {
   "His Excellency Kashim Shettima": "VP",
-  "Dr. Jumoke Oduwole": "VC",
+  "Dr. Jumoke Oduwole": "FMTI",
   "Princess Zahrah Mustapha Audu": "DG",
   "Senator Dr. George Akume": "SGF",
-  "Mrs. Didi Esther Walson-Jack, OON, MNI": "HCSF",
+  "Abel Olumuyiwa Enitan": "OHCSF",
   "Mr. Olayemi Cardoso": "CBN Gov",
   "Gov. AbdulRahman AbdulRazaq": "State Gov.",
-  "Mr Olawale Edun": "FMF",
+  "Taiwo Oyedele": "FMF",
   "Abubakar Kyari CON": "Agri",
   "Festus Keyamo SAN, CON, FCIArb(UK)": "Aviation",
   "Abubakar Atiku Bagudu CON": "Budget",
@@ -68,8 +68,8 @@ const PEBECMembers = () => {
                 {memberBadges[member.name] || "Member"}
               </span>
               
-              <div className="lg:min-h-[200px]">
-                <img src={member.image} className="w-full rounded-lg inline-block" alt={member.name} />
+              <div className="aspect-[3/4] w-full overflow-hidden rounded-lg bg-gray-100">
+                <img src={member.image} className="h-full w-full object-cover object-top" alt={member.name} />
               </div>
               <div className="mt-4">
                 <h4 className="inline-block bg-green-800 text-white text-xs font-bold px-3 py-1 rounded-full shadow-md">
