@@ -23,7 +23,7 @@ export const members: Member[] = [{
 }, {
   id: 2,
   name: "Dr. Jumoke Oduwole",
-  title: "Honourable Minister of Industry, Trade and Investment, Vice-Chair",
+  title: "Honourable Minister of Industry, Trade and Investment",
   image: "/images/members/member2.png",
   socials: {
     facebook: "#",
@@ -52,9 +52,9 @@ export const members: Member[] = [{
   }
 }, {
   id: 5,
-  name: "Mrs. Didi Esther Walson-Jack, OON, MNI",
-  title: "Head of the Civil Service of the Federation",
-  image: "/images/members/didi.png",
+  name: "Abel Olumuyiwa Enitan",
+  title: "Office of the Head of the Civil Service of the Federation",
+  image: "/images/members/OHCSF.jpeg",
   socials: {
     facebook: "#",
     twitter: "#",
@@ -82,9 +82,9 @@ export const members: Member[] = [{
   }
 }, {
   id: 8,
-  name: "Mr Olawale Edun",
+  name: "Taiwo Oyedele",
   title: "Honourable Minister of Finance & Coordinating Minister of the Economy",
-  image: "/images/members/olawale.png",
+  image: "/images/members/taiwo-oyedele.jpg",
   socials: {
     facebook: "#",
     twitter: "#",
