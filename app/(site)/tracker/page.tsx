@@ -1,7 +1,8 @@
-import { redirect } from "next/navigation";
+// Public tracker temporarily disabled.
+// Original redirect saved at: app/(site)/tracker/_disabled/tracker-redirect.tsx
+
+import TrackerUnavailable from "./_TrackerUnavailable";
 
 export default function TrackerRedirect() {
-  // Official letters were sent with /tracker links
-  // Redirect to states as the default tracker page
-  redirect("/tracker/states");
+  return <TrackerUnavailable kind="Tracker" />;
 }

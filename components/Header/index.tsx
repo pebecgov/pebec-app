@@ -235,15 +235,18 @@ const Header = () => {
                   title: "Gallery",
                   path: "/media",
                   icon: FaCameraRetro
-                }, {
-                  title: "State Tracker",
-                  path: "/tracker/states",
-                  icon: MdAnalytics
-                }, {
-                  title: "MDA Tracker",
-                  path: "/tracker/mdas",
-                  icon: MdAnalytics
-                } ].map((item, key) => <Link key={key} href={item.path} className="flex items-center gap-3 p-3 rounded-md hover:bg-gray-100">
+                },
+                // Public MDA / State tracker temporarily removed
+                // {
+                //   title: "State Tracker",
+                //   path: "/tracker/states",
+                //   icon: MdAnalytics
+                // }, {
+                //   title: "MDA Tracker",
+                //   path: "/tracker/mdas",
+                //   icon: MdAnalytics
+                // }
+                ].map((item, key) => <Link key={key} href={item.path} className="flex items-center gap-3 p-3 rounded-md hover:bg-gray-100">
                   <item.icon className="text-[#007D53] text-lg" />
                   <div>
                     <p className="text-sm font-semibold">{item.title}</p>

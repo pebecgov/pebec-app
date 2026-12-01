@@ -44,17 +44,20 @@ const menuData: Menu[] = [{
     title: "FAQ",
     newTab: false,
     path: "/auth/signup"
-  }, {
-    id: 46,
-    title: "State Tracker",
-    newTab: false,
-    path: "/tracker/states"
-  }, {
-    id: 47,
-    title: "MDA Tracker",
-    newTab: false,
-    path: "/tracker/mdas"
-  }]
+  },
+  // Public MDA / State tracker temporarily removed
+  // {
+  //   id: 46,
+  //   title: "State Tracker",
+  //   newTab: false,
+  //   path: "/tracker/states"
+  // }, {
+  //   id: 47,
+  //   title: "MDA Tracker",
+  //   newTab: false,
+  //   path: "/tracker/mdas"
+  // }
+  ]
 }, {
   id: 5,
   title: "Events",

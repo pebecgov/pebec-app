@@ -9,6 +9,7 @@ const isPublicRoute = createRouteMatcher([
   "/api/contact(.*)",
   "/api/whatsapp/webhook(.*)",
   "/scores(.*)",
+  // Public MDA / State tracker temporarily disabled (pages still public for unavailable stub)
   "/tracker(.*)",
 ]);
 const isWhatsAppWebhookRoute = createRouteMatcher(["/api/whatsapp/webhook(.*)"]);
