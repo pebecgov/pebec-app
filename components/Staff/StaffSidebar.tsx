@@ -40,8 +40,11 @@ export default function Sidebar({
     [key: string]: boolean;
   }>({});
   const user = useQuery(api.users.getCurrentUsers);
+  const assignedAttendance = useQuery(api.attendanceEvents.listAssignedToMe);
   const allowed = user?.permissions ?? [];
   const staffStream = user?.staffStream;
+  const hasAttendanceAssignment =
+    (assignedAttendance?.length ?? 0) > 0;
 
   useEffect(() => {
     if (!isOpen) setOpenDropdowns({});
@@ -217,6 +220,11 @@ export default function Sidebar({
     name: "Contact Messages",
     icon: <EnvelopeOpenIcon className="min-w-[20px] min-h-[20px] w-5 h-5" />,
     path: "/staff/messages"
+  }] : []),
+  ...(hasAttendanceAssignment ? [{
+    name: "Event Attendance",
+    icon: <CalendarDaysIcon className="min-w-[20px] min-h-[20px] w-5 h-5" />,
+    path: "/staff/attendance"
   }] : []),
   ...lettersAndLeaveMenu,
   ];
@@ -407,6 +415,10 @@ export default function Sidebar({
       }
       // Allow /staff/projects for all staff even if not in permissions array
       if (section.path === "/staff/projects") {
+        return section;
+      }
+      // Assigned attendance events — shown only when staff is assigned
+      if (section.path === "/staff/attendance" && hasAttendanceAssignment) {
         return section;
       }
       return allowed.includes(section.path!) ? section : null;

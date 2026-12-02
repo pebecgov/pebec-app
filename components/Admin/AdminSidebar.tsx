@@ -143,12 +143,15 @@ export default function Sidebar({
     }, {
       name: "Upload Reports",
       path: "/admin/reports"
-    }, {
+    },     {
       name: "Manage Events",
       path: "/admin/events"
     }, {
       name: "Create Event",
       path: "/admin/create-events"
+    }, {
+      name: "Event Attendance",
+      path: "/admin/attendance"
     }, {
       name: "Media Posts",
       path: "/admin/create-media-posts"
