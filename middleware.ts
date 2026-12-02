@@ -11,6 +11,8 @@ const isPublicRoute = createRouteMatcher([
   "/scores(.*)",
   // Public MDA / State tracker temporarily disabled (pages still public for unavailable stub)
   "/tracker(.*)",
+  // Public self-attendance forms (tokenized per event)
+  "/attend(.*)",
 ]);
 const isWhatsAppWebhookRoute = createRouteMatcher(["/api/whatsapp/webhook(.*)"]);
 const isAdminRoute = createRouteMatcher(["/admin(.*)"]);

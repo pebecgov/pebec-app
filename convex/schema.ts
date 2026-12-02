@@ -1708,4 +1708,140 @@ export default defineSchema({
     .index("by_session", ["sessionId"])
     .index("by_lastSeen", ["lastSeenAt"])
     .index("by_section_lastSeen", ["section", "lastSeenAt"]),
+
+  // ── Event Attendance (parallel to RSVP ticket events) ──
+  attendanceEvents: defineTable({
+    name: v.string(),
+    date: v.number(),
+    venue: v.string(),
+    status: v.union(
+      v.literal("draft"),
+      v.literal("published"),
+      v.literal("completed")
+    ),
+    vipEnabled: v.boolean(),
+    /** When false, check-in is walk-up focused and expected guest counts are hidden. */
+    showExpectedGuests: v.optional(v.boolean()),
+    /** Organization directory for autocomplete (e.g. MDA list from CSV without person names). */
+    knownOrganizations: v.optional(v.array(v.string())),
+    /** Public self-attendance form (shareable link). */
+    publicAttendanceEnabled: v.optional(v.boolean()),
+    publicToken: v.optional(v.string()),
+    checkInStaffIds: v.optional(v.array(v.id("users"))),
+    stageStaffIds: v.optional(v.array(v.id("users"))),
+    /** Set after guest searchText backfill so desk open does not re-scan forever. */
+    guestSearchBackfilled: v.optional(v.boolean()),
+    createdBy: v.id("users"),
+    createdAt: v.number(),
+    updatedAt: v.optional(v.number()),
+  })
+    .index("by_status", ["status"])
+    .index("by_createdBy", ["createdBy"])
+    .index("by_date", ["date"])
+    .index("by_publicToken", ["publicToken"]),
+
+  eventFields: defineTable({
+    eventId: v.id("attendanceEvents"),
+    key: v.string(),
+    label: v.string(),
+    type: v.union(
+      v.literal("text"),
+      v.literal("email"),
+      v.literal("phone"),
+      v.literal("number"),
+      v.literal("dropdown"),
+      v.literal("checkbox"),
+      v.literal("date"),
+      v.literal("textarea")
+    ),
+    category: v.union(
+      v.literal("standard"),
+      v.literal("custom"),
+      v.literal("system")
+    ),
+    required: v.boolean(),
+    defaultValue: v.optional(v.string()),
+    placeholder: v.optional(v.string()),
+    options: v.optional(
+      v.array(
+        v.object({
+          id: v.string(),
+          label: v.string(),
+        })
+      )
+    ),
+    displayOrder: v.number(),
+    visibility: v.object({
+      checkIn: v.boolean(),
+      stage: v.boolean(),
+      admin: v.boolean(),
+      /** Optional for older field docs; defaults to checkIn when omitted. */
+      public: v.optional(v.boolean()),
+    }),
+    searchable: v.boolean(),
+    csvImportable: v.boolean(),
+    enabled: v.boolean(),
+    createdAt: v.number(),
+    updatedAt: v.optional(v.number()),
+  })
+    .index("by_event", ["eventId"])
+    .index("by_event_key", ["eventId", "key"]),
+
+  eventGuests: defineTable({
+    eventId: v.id("attendanceEvents"),
+    name: v.string(),
+    organization: v.optional(v.string()),
+    email: v.optional(v.string()),
+    vip: v.boolean(),
+    customValues: v.any(), // { [fieldKey]: string | number | boolean }
+    /** Denormalized name/org/email/custom values for searchIndex typeahead. */
+    searchText: v.optional(v.string()),
+    source: v.union(
+      v.literal("csv"),
+      v.literal("manual"),
+      v.literal("walkup"),
+      v.literal("public")
+    ),
+    createdAt: v.number(),
+    updatedAt: v.optional(v.number()),
+  })
+    .index("by_event", ["eventId"])
+    .index("by_event_email", ["eventId", "email"])
+    .index("by_event_name", ["eventId", "name"])
+    .index("by_event_vip", ["eventId", "vip"])
+    .searchIndex("search_guests", {
+      searchField: "searchText",
+      filterFields: ["eventId"],
+    }),
+
+  eventAttendance: defineTable({
+    eventId: v.id("attendanceEvents"),
+    guestId: v.id("eventGuests"),
+    checkedInAt: v.number(),
+    /** Optional when guest self-submits via public attendance link. */
+    checkedInBy: v.optional(v.id("users")),
+    stageStatus: v.union(
+      v.literal("waiting"),
+      v.literal("called"),
+      v.literal("seated"),
+      v.literal("done")
+    ),
+    notes: v.optional(v.string()),
+  })
+    .index("by_event", ["eventId"])
+    .index("by_guest", ["guestId"])
+    .index("by_event_stage", ["eventId", "stageStatus"])
+    .index("by_event_checkedInAt", ["eventId", "checkedInAt"]),
+
+  eventCsvMappings: defineTable({
+    eventId: v.id("attendanceEvents"),
+    mappings: v.array(
+      v.object({
+        csvColumn: v.string(),
+        fieldKey: v.string(),
+      })
+    ),
+    updatedAt: v.number(),
+    updatedBy: v.id("users"),
+  }).index("by_event", ["eventId"]),
 });
