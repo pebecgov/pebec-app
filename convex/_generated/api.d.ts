@@ -43,6 +43,7 @@ import type * as eventFields from "../eventFields.js";
 import type * as eventGuests from "../eventGuests.js";
 import type * as events from "../events.js";
 import type * as excel from "../excel.js";
+import type * as feedback from "../feedback.js";
 import type * as findBeepaScores from "../findBeepaScores.js";
 import type * as fuel_requests from "../fuel_requests.js";
 import type * as holidayAnnouncements from "../holidayAnnouncements.js";
@@ -175,6 +176,7 @@ declare const fullApi: ApiFromModules<{
   eventGuests: typeof eventGuests;
   events: typeof events;
   excel: typeof excel;
+  feedback: typeof feedback;
   findBeepaScores: typeof findBeepaScores;
   fuel_requests: typeof fuel_requests;
   holidayAnnouncements: typeof holidayAnnouncements;

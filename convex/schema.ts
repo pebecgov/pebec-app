@@ -950,6 +950,31 @@ export default defineSchema({
     .index("byStatus", ["status"])
     .index("byCreatedAt", ["createdAt"])
     .index("byIp", ["ipAddress"]),
+
+  // ReportGov public feedback submissions
+  feedback: defineTable({
+    fullName: v.string(),
+    email: v.string(),
+    message: v.string(),
+    createdAt: v.number(),
+    status: v.union(
+      v.literal("pending"),
+      v.literal("viewed"),
+      v.literal("replied"),
+      v.literal("acknowledged"),
+      v.literal("in_progress"),
+      v.literal("resolved"),
+      // legacy values from initial feedback schema
+      v.literal("unread"),
+      v.literal("read")
+    ),
+    userId: v.optional(v.id("users")),
+    source: v.optional(v.string()),
+  })
+    .index("byCreatedAt", ["createdAt"])
+    .index("byStatus", ["status"])
+    .index("byEmail", ["email"]),
+
   newsletter_subscribers: defineTable({
     email: v.string(),
     name: v.optional(v.string()),
