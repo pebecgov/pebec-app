@@ -63,7 +63,13 @@ export default function Sidebar({
   }, {
     name: "ReportGov",
     icon: <ExclamationTriangleIcon className="w-5 h-5" />,
-    path: "/admin/tickets"
+    items: [{
+      name: "Tickets",
+      path: "/admin/tickets"
+    }, {
+      name: "Feedback",
+      path: "/admin/feedback"
+    }]
   }, {
     name: "BFA Scoring",
     icon: <ChartBarIcon className="w-5 h-5" />,
