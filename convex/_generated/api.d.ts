@@ -96,6 +96,7 @@ import type * as patchBeepaPoints from "../patchBeepaPoints.js";
 import type * as plainText from "../plainText.js";
 import type * as posts from "../posts.js";
 import type * as publicAttendance from "../publicAttendance.js";
+import type * as publicEventPage from "../publicEventPage.js";
 import type * as public_mda_reports from "../public_mda_reports.js";
 import type * as public_scores from "../public_scores.js";
 import type * as reforms from "../reforms.js";
@@ -229,6 +230,7 @@ declare const fullApi: ApiFromModules<{
   plainText: typeof plainText;
   posts: typeof posts;
   publicAttendance: typeof publicAttendance;
+  publicEventPage: typeof publicEventPage;
   public_mda_reports: typeof public_mda_reports;
   public_scores: typeof public_scores;
   reforms: typeof reforms;

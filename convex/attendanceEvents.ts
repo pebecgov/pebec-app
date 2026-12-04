@@ -279,6 +279,14 @@ export const remove = mutation({
       .collect();
     for (const mapping of mappings) await ctx.db.delete(mapping._id);
 
+    for (const file of event.agendaFiles ?? []) {
+      try {
+        await ctx.storage.delete(file.storageId);
+      } catch {
+        // Ignore missing storage objects on delete.
+      }
+    }
+
     await ctx.db.delete(eventId);
   },
 });

@@ -212,9 +212,9 @@ export default function Sidebar({
     }]
   }];
   return <>
-    <aside className={`bg-white shadow-lg h-screen fixed transition-all duration-300 z-50 border-r border-gray-200 flex flex-col 
+    <aside className={`bg-white shadow-lg fixed inset-y-0 left-0 h-full transition-all duration-300 z-50 border-r border-gray-200 flex flex-col 
         ${isOpen ? "translate-x-0 w-64" : "-translate-x-full w-64"} 
-        md:translate-x-0 ${isOpen ? "md:w-64" : "md:w-16"} md:relative`}>
+        md:translate-x-0 ${isOpen ? "md:w-64" : "md:w-16"} md:static md:inset-auto md:h-full md:shrink-0`}>
       <div className="flex items-center justify-between p-4 border-b border-gray-300">
         <h2 className={`text-lg font-semibold text-gray-700 ${isOpen ? "block" : "hidden"}`}>
           Admin Dashboard

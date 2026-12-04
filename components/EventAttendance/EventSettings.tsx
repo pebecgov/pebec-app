@@ -365,9 +365,9 @@ export default function EventSettings({
   };
 
   return (
-    <div className="space-y-6">
-      <div className="grid lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)] gap-6 items-start">
-        <div className="space-y-6">
+    <div className="space-y-6 min-w-0">
+      <div className="grid lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)] gap-6 items-start min-w-0">
+        <div className="space-y-6 min-w-0">
           {/* Event Details Card */}
           <div className="rounded-2xl border border-slate-200/80 bg-white p-6 shadow-sm space-y-5">
             <div className="flex items-start justify-between gap-3">
@@ -663,7 +663,7 @@ export default function EventSettings({
         </div>
 
         {/* Staff Assignments Card */}
-        <div className="rounded-2xl border border-slate-200/80 bg-white p-6 shadow-sm space-y-5">
+        <div className="rounded-2xl border border-slate-200/80 bg-white p-6 shadow-sm space-y-5 min-w-0">
           <div className="flex items-start gap-3">
             <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-green-50 border border-green-100 text-green-700">
               <Users className="w-5 h-5" />
