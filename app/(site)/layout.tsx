@@ -45,7 +45,8 @@ export default function RootLayout({
     pathname.startsWith("/saber_agent") ||
     pathname.startsWith("/world_bank") ||
     pathname.startsWith("/dmo") ||
-    pathname.startsWith("/attend");
+    pathname.startsWith("/attend") ||
+    pathname.startsWith("/event");
   useEffect(() => {
     const timer = setTimeout(() => setIsLoading(false), 1500);
     return () => clearTimeout(timer);

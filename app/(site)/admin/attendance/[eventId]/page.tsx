@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useQuery } from "convex/react";
@@ -7,11 +8,12 @@ import { api } from "@/convex/_generated/api";
 import { Id } from "@/convex/_generated/dataModel";
 import { format } from "date-fns";
 import { Button } from "@/components/ui/button";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import FieldBuilder from "@/components/EventAttendance/FieldBuilder";
 import GuestList from "@/components/EventAttendance/GuestList";
 import GuestCsvImporter from "@/components/EventAttendance/GuestCsvImporter";
 import EventSettings from "@/components/EventAttendance/EventSettings";
+import EventPublicPageSettings from "@/components/EventAttendance/EventPublicPageSettings";
 import {
   AttendanceLoadingState,
   MetricCard,
@@ -21,6 +23,7 @@ import {
 import {
   ArrowLeft,
   Calendar,
+  ExternalLink,
   FileSpreadsheet,
   MapPin,
   MonitorPlay,
@@ -32,10 +35,18 @@ import {
   Users,
 } from "lucide-react";
 
+type WorkspaceTab =
+  | "fields"
+  | "guests"
+  | "import"
+  | "settings"
+  | "public-page";
+
 export default function AttendanceEventHubPage() {
   const params = useParams();
   const eventId = params.eventId as Id<"attendanceEvents">;
   const event = useQuery(api.attendanceEvents.get, { eventId });
+  const [tab, setTab] = useState<WorkspaceTab>("fields");
 
   if (event === undefined) {
     return (
@@ -56,7 +67,7 @@ export default function AttendanceEventHubPage() {
     ]).size;
 
   return (
-    <div className="max-w-6xl mx-auto px-4 sm:px-6 py-6 space-y-6">
+    <div className="max-w-6xl mx-auto space-y-6 min-w-0">
       <div>
         <Link
           href="/admin/attendance"
@@ -153,7 +164,11 @@ export default function AttendanceEventHubPage() {
       </div>
 
       {/* Event Workspace Tabs */}
-      <Tabs defaultValue="fields" className="space-y-5">
+      <Tabs
+        value={tab}
+        onValueChange={(value) => setTab(value as WorkspaceTab)}
+        className="space-y-5"
+      >
         <TabsList className="h-auto w-full sm:w-auto flex-wrap justify-start gap-1 p-1.5 rounded-2xl bg-white border border-slate-200/80 shadow-sm">
           <TabsTrigger
             value="fields"
@@ -186,20 +201,31 @@ export default function AttendanceEventHubPage() {
             <Settings className="w-4 h-4" />
             Settings
           </TabsTrigger>
+          <TabsTrigger
+            value="public-page"
+            className="rounded-xl px-4 py-2 text-xs sm:text-sm font-semibold gap-2 data-[state=active]:bg-green-700 data-[state=active]:text-white"
+          >
+            <ExternalLink className="w-4 h-4" />
+            Event page
+          </TabsTrigger>
         </TabsList>
 
-        <TabsContent value="fields" className="pt-1">
-          <FieldBuilder eventId={eventId} status={event.status} />
-        </TabsContent>
-        <TabsContent value="guests" className="pt-1">
-          <GuestList eventId={eventId} status={event.status} />
-        </TabsContent>
-        <TabsContent value="import" className="pt-1">
-          <GuestCsvImporter eventId={eventId} status={event.status} />
-        </TabsContent>
-        <TabsContent value="settings" className="pt-1">
-          <EventSettings event={event} />
-        </TabsContent>
+        {/* Render only the active tab so tall panels cannot leave ghost height. */}
+        <div className="pt-1 min-w-0">
+          {tab === "fields" && (
+            <FieldBuilder eventId={eventId} status={event.status} />
+          )}
+          {tab === "guests" && (
+            <GuestList eventId={eventId} status={event.status} />
+          )}
+          {tab === "import" && (
+            <GuestCsvImporter eventId={eventId} status={event.status} />
+          )}
+          {tab === "settings" && <EventSettings event={event} />}
+          {tab === "public-page" && (
+            <EventPublicPageSettings event={event} />
+          )}
+        </div>
       </Tabs>
     </div>
   );

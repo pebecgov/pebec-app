@@ -1752,6 +1752,45 @@ export default defineSchema({
     /** Public self-attendance form (shareable link). */
     publicAttendanceEnabled: v.optional(v.boolean()),
     publicToken: v.optional(v.string()),
+    /** Public event page (agenda, files, socials) — separate from attendance form. */
+    publicEventPageEnabled: v.optional(v.boolean()),
+    publicEventToken: v.optional(v.string()),
+    /** @deprecated Prefer agendaItems; kept for older docs. */
+    agendaText: v.optional(v.string()),
+    agendaItems: v.optional(
+      v.array(
+        v.object({
+          id: v.string(),
+          /** Start time (HH:mm, 24h stored). */
+          time: v.string(),
+          /** Optional end time (HH:mm, 24h stored). */
+          timeTo: v.optional(v.string()),
+          title: v.string(),
+          detail: v.string(),
+        })
+      )
+    ),
+    agendaFiles: v.optional(
+      v.array(
+        v.object({
+          storageId: v.id("_storage"),
+          fileName: v.string(),
+          /** Public-facing label; raw fileName stays for download only. */
+          displayName: v.optional(v.string()),
+          contentType: v.optional(v.string()),
+          size: v.optional(v.number()),
+        })
+      )
+    ),
+    customSocialLinks: v.optional(
+      v.array(
+        v.object({
+          id: v.string(),
+          label: v.string(),
+          url: v.string(),
+        })
+      )
+    ),
     checkInStaffIds: v.optional(v.array(v.id("users"))),
     stageStaffIds: v.optional(v.array(v.id("users"))),
     /** Set after guest searchText backfill so desk open does not re-scan forever. */
@@ -1763,7 +1802,8 @@ export default defineSchema({
     .index("by_status", ["status"])
     .index("by_createdBy", ["createdBy"])
     .index("by_date", ["date"])
-    .index("by_publicToken", ["publicToken"]),
+    .index("by_publicToken", ["publicToken"])
+    .index("by_publicEventToken", ["publicEventToken"]),
 
   eventFields: defineTable({
     eventId: v.id("attendanceEvents"),

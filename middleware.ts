@@ -13,6 +13,8 @@ const isPublicRoute = createRouteMatcher([
   "/tracker(.*)",
   // Public self-attendance forms (tokenized per event)
   "/attend(.*)",
+  // Public event agenda / files / socials page
+  "/event(.*)",
 ]);
 const isWhatsAppWebhookRoute = createRouteMatcher(["/api/whatsapp/webhook(.*)"]);
 const isAdminRoute = createRouteMatcher(["/admin(.*)"]);
