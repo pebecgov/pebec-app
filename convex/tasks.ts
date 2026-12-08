@@ -6,7 +6,11 @@ import { v } from "convex/values";
 import { api } from "./_generated/api";
 import { getCurrentUserOrThrow, getCurrentUser } from "./users";
 import { Id } from "./_generated/dataModel";
-import { AUTHORIZED_TASK_ADMIN_EMAILS, isAuthorizedTaskAdmin } from "../lib/authorizedTaskAdmins";
+import {
+    AUTHORIZED_TASK_ADMIN_EMAILS,
+    canManageAllTasks,
+    isAuthorizedTaskAdmin,
+} from "../lib/authorizedTaskAdmins";
 import { formatWorkstream } from "../lib/formatters";
 import { auditDisplayName, logAuditEvent } from "./utils/auditLog";
 
@@ -496,8 +500,8 @@ export const getMyTasks = query({
 export const getTasksICreated = query({
     handler: async (ctx) => {
         const user = await getCurrentUserOrThrow(ctx);
-        if (user.role !== "admin") {
-            throw new Error("Only admins can view tasks they created");
+        if (!canManageAllTasks(user)) {
+            throw new Error("Only Task Management admins can view tasks they created");
         }
         return await ctx.db
             .query("tasks")
@@ -733,8 +737,8 @@ export const createTask = mutation({
     handler: async (ctx, args) => {
         const user = await getCurrentUserOrThrow(ctx);
 
-        if (user.role !== "admin") {
-            throw new Error("Only admins can create tasks");
+        if (!canManageAllTasks(user)) {
+            throw new Error("Only Task Management admins can create tasks");
         }
 
         const docs = await resolveAssignmentDocuments(ctx, user, {
@@ -785,8 +789,8 @@ export const createTasks = mutation({
     handler: async (ctx, args) => {
         const user = await getCurrentUserOrThrow(ctx);
 
-        if (user.role !== "admin") {
-            throw new Error("Only admins can create tasks");
+        if (!canManageAllTasks(user)) {
+            throw new Error("Only Task Management admins can create tasks");
         }
 
         if (args.participants.length === 0) {
@@ -890,8 +894,8 @@ export const getTaskAssignees = query({
     },
     handler: async (ctx, { taskId }) => {
         const user = await getCurrentUserOrThrow(ctx);
-        if (user.role !== "admin") {
-            throw new Error("Only admins can view task assignees");
+        if (!canManageAllTasks(user)) {
+            throw new Error("Only Task Management admins can view task assignees");
         }
 
         const task = await ctx.db.get(taskId);
@@ -954,8 +958,8 @@ export const updateTaskAssignees = mutation({
     },
     handler: async (ctx, { taskId, participants }) => {
         const user = await getCurrentUserOrThrow(ctx);
-        if (user.role !== "admin") {
-            throw new Error("Only admins can update task assignees");
+        if (!canManageAllTasks(user)) {
+            throw new Error("Only Task Management admins can update task assignees");
         }
 
         if (participants.length > 60) {
@@ -1538,14 +1542,14 @@ export const updateTaskStatus = mutation({
         }
 
         const isParticipant = await isUserTaskParticipant(ctx, task, user);
-        const isAdmin = user.role === "admin";
+        const isTaskManager = canManageAllTasks(user);
 
-        if (!isParticipant && !isAdmin) {
+        if (!isParticipant && !isTaskManager) {
             throw new Error("You can only update tasks assigned to you or your workstream");
         }
 
-        // If marking as done and not admin, redirect to completion request
-        if (status === "done" && !isAdmin) {
+        // If marking as done and not a task manager, redirect to completion request
+        if (status === "done" && !isTaskManager) {
             throw new Error("Please use the 'Request Completion' button to submit for approval");
         }
 
@@ -1706,7 +1710,7 @@ export const getCompletionDocumentUrl = mutation({
                 const matchesCompletion = completionDocs.some((doc) => doc.storageId === storageId);
                 const matchesAssignment = task.assignmentDocumentId === storageId;
                 if (matchesCompletion || matchesAssignment) {
-                    if (user.role === "admin") {
+                    if (canManageAllTasks(user)) {
                         return await ctx.storage.getUrl(storageId);
                     }
                     const canView = await isUserTaskParticipant(ctx, task, user);
@@ -1730,8 +1734,8 @@ export const generateTaskAssignmentUploadUrl = mutation({
     args: {},
     handler: async (ctx) => {
         const user = await getCurrentUserOrThrow(ctx);
-        if (user.role !== "admin") {
-            throw new Error("Only admins can upload task assignment documents");
+        if (!canManageAllTasks(user)) {
+            throw new Error("Only Task Management admins can upload task assignment documents");
         }
         return await ctx.storage.generateUploadUrl();
     }
@@ -2037,9 +2041,9 @@ export const deleteTask = mutation({
     handler: async (ctx, { taskId }) => {
         const user = await getCurrentUserOrThrow(ctx);
 
-        // Only admins can delete tasks
-        if (user.role !== "admin") {
-            throw new Error("Only admins can delete tasks");
+        // Only Task Management admins can delete tasks
+        if (!canManageAllTasks(user)) {
+            throw new Error("Only Task Management admins can delete tasks");
         }
 
         const joint = await ctx.db
@@ -2098,7 +2102,7 @@ export const addTaskUpdate = mutation({
                 createdAt: Date.now(),
                 type: "task_update"
             });
-        } else if (user.role === "admin") {
+        } else if (canManageAllTasks(user)) {
             const joint = await ctx.db
                 .query("task_assignments")
                 .withIndex("byTaskId", (q) => q.eq("taskId", taskId))

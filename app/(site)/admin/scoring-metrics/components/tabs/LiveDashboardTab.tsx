@@ -40,6 +40,7 @@ interface LiveDashboardTabProps {
     // Functions
     processDashboardMdaData: (filter: 'all' | 'withData', ministryFilter: 'all' | 'ministries-only' | 'without-ministries') => any[];
     handleGenerateDashboardPDF: () => void;
+    handleGenerateLeaguePDFs?: () => void;
 
     // Convex
     convex: any;
@@ -71,6 +72,7 @@ export default function LiveDashboardTab({
     setIsLoadingDetails,
     processDashboardMdaData,
     handleGenerateDashboardPDF,
+    handleGenerateLeaguePDFs,
     convex
 }: LiveDashboardTabProps) {
     const hasData = liveDashboardData?.data !== undefined;
@@ -90,6 +92,7 @@ export default function LiveDashboardTab({
                     setDashboardYear={setDashboardYear}
                     currentYear={currentYear}
                     handleGenerateDashboardPDF={handleGenerateDashboardPDF}
+                    handleGenerateLeaguePDFs={handleGenerateLeaguePDFs}
                     liveDashboardData={liveDashboardData}
                     processDashboardMdaData={processDashboardMdaData}
                     othersConfig={othersConfig}

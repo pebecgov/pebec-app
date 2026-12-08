@@ -18,6 +18,7 @@ interface DashboardHeaderProps {
     setDashboardYear: (year: number) => void;
     currentYear: number;
     handleGenerateDashboardPDF: () => void;
+    handleGenerateLeaguePDFs?: () => void;
     liveDashboardData: any | undefined;
     processDashboardMdaData: (filter: 'all' | 'withData', ministryFilter: 'all' | 'ministries-only' | 'without-ministries') => any[];
     othersConfig: any;
@@ -37,6 +38,7 @@ export default function DashboardHeader({
     setDashboardYear,
     currentYear,
     handleGenerateDashboardPDF,
+    handleGenerateLeaguePDFs,
     liveDashboardData,
     processDashboardMdaData,
     othersConfig,
@@ -143,6 +145,21 @@ export default function DashboardHeader({
                     >
                         <Download className="h-4 w-4" />
                         Download PDF
+                    </button>
+                    <button
+                        type="button"
+                        onClick={handleGenerateLeaguePDFs}
+                        disabled={
+                            !handleGenerateLeaguePDFs ||
+                            !liveDashboardData?.data ||
+                            !Array.isArray(liveDashboardData.data) ||
+                            liveDashboardData.data.length === 0
+                        }
+                        className="px-4 py-2 bg-teal-700 text-white rounded-md hover:bg-teal-800 disabled:bg-gray-300 disabled:cursor-not-allowed flex items-center gap-2 whitespace-nowrap h-10"
+                        title="Color-coded Rank / MDA / % tables for Total Score, Efficiency, and Mystery Shopping"
+                    >
+                        <Download className="h-4 w-4" />
+                        League PDFs (3)
                     </button>
                     <BulkPdfDownloader
                         mdaData={processDashboardMdaData(mdaFilter, ministryFilter)}

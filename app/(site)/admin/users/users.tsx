@@ -772,6 +772,7 @@ export default function Admin() {
                         <h4 className="font-medium text-gray-800 mb-2">🎯 Projects & Resources</h4>
                         <div className="grid grid-cols-1 gap-1 text-sm">
                           {[
+                            { label: "Task Management (all tasks)", value: "/admin/tasks" },
                             { label: "All Projects", value: "/admin/projects" },
                             { label: "Material Management", value: "/admin/materials" },
                             { label: "Saber Materials", value: "/admin/saber-materials" },

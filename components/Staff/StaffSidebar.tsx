@@ -367,10 +367,13 @@ export default function Sidebar({
 
     // Materials & Projects section  
     const resourcePermissions = adminPermissions.filter(p =>
-      p.includes('materials') || p.includes('projects') || p.includes('kanban') || p.includes('company-items')
+      p.includes('materials') || p.includes('projects') || p.includes('kanban') || p.includes('company-items') || p.includes('/admin/tasks')
     );
     if (resourcePermissions.length > 0) {
       const resourceItems: MenuItemChild[] = [];
+      if (allowed.includes('/admin/tasks')) {
+        resourceItems.push({ name: "Task Management", path: "/admin/tasks" });
+      }
       if (allowed.includes('/admin/projects')) {
         resourceItems.push({ name: "All Projects", path: "/admin/projects" });
       }
