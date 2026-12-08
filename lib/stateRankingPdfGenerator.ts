@@ -112,13 +112,12 @@ export async function generateStateRankingPDF({
     const tableData = sorted.map((row) => [
       String(row.rank),
       row.state,
-      `${row.totalScore.toFixed(1)}/${row.maxScore.toFixed(1)}`,
       `${row.percentageScore.toFixed(1)}%`,
     ]);
 
     autoTable(doc, {
       startY: yPosition,
-      head: [["Rank", "State", "Score", "% Score"]],
+      head: [["Rank", "State", "% Score"]],
       body: tableData,
       headStyles: {
         fillColor: [0, 125, 83],
@@ -139,12 +138,12 @@ export async function generateStateRankingPDF({
       },
       columnStyles: {
         0: { cellWidth: 16, halign: "center", fontStyle: "bold" },
-        2: { halign: "right" },
-        3: { cellWidth: 28, halign: "right", fontStyle: "bold" },
+        1: { cellWidth: "auto" },
+        2: { cellWidth: 36, halign: "right", fontStyle: "bold" },
       },
       margin: { left: 10, right: 10 },
       didParseCell: (data) => {
-        if (data.section !== "body" || data.column.index !== 3) return;
+        if (data.section !== "body" || data.column.index !== 2) return;
         const raw = String(data.cell.raw ?? "");
         const pct = Number.parseFloat(raw.replace("%", ""));
         if (!Number.isFinite(pct)) return;
