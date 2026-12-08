@@ -884,7 +884,19 @@ const RankingsTable = () => {
                   <td className="px-6 py-4 whitespace-nowrap text-right text-sm text-gray-900 font-mono">
                     {ranking.totalScore.toFixed(1)}/{maxScoreForRow.toFixed(1)}
                   </td>
-                  <td className="px-6 py-4 whitespace-nowrap text-right text-sm text-gray-900 font-mono">
+                  <td
+                    className={`px-6 py-4 whitespace-nowrap text-right text-sm font-mono font-bold ${
+                      ranking.percentageScore >= 90
+                        ? "text-green-600"
+                        : ranking.percentageScore >= 80
+                          ? "text-blue-600"
+                          : ranking.percentageScore >= 70
+                            ? "text-yellow-600"
+                            : ranking.percentageScore >= 60
+                              ? "text-orange-600"
+                              : "text-red-600"
+                    }`}
+                  >
                     {ranking.percentageScore.toFixed(1)}%
                   </td>
                   <td className="px-6 py-4 whitespace-nowrap text-center">
