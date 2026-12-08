@@ -122,15 +122,22 @@ export async function generateStateIndicatorPDF({
       body: summaryTableData,
       startY: currentY,
       styles: { fontSize: 9, cellPadding: 2 },
-      headStyles: { fillColor: [52, 152, 219], textColor: [255, 255, 255] },
+      headStyles: { fillColor: [0, 125, 83], textColor: [255, 255, 255] },
       columnStyles: {
         0: { cellWidth: 20, halign: "center" },
         1: { cellWidth: 60 },
         2: { cellWidth: 25, halign: "center" },
-        3: { cellWidth: 25, halign: "center" },
+        3: { cellWidth: 25, halign: "center", fontStyle: "bold" },
         4: { cellWidth: 20, halign: "center" }
       },
       alternateRowStyles: { fillColor: [245, 245, 245] },
+      didParseCell: (data) => {
+        if (data.section !== "body" || data.column.index !== 3) return;
+        const raw = String(data.cell.raw ?? "");
+        const pct = Number.parseFloat(raw.replace("%", ""));
+        if (!Number.isFinite(pct)) return;
+        data.cell.styles.textColor = percentageRgb(pct);
+      },
     });
 
     currentY = (doc as any).lastAutoTable.finalY + 15;
@@ -244,6 +251,15 @@ export async function generateStateIndicatorPDF({
     console.error("Error generating state indicator PDF:", error);
     toast.error("Failed to generate state indicator PDF");
   }
+}
+
+/** Same bands as BFA / state ranking league PDFs. */
+function percentageRgb(pct: number): [number, number, number] {
+  if (pct >= 90) return [22, 163, 74];
+  if (pct >= 80) return [37, 99, 235];
+  if (pct >= 70) return [202, 138, 4];
+  if (pct >= 60) return [234, 88, 12];
+  return [220, 38, 38];
 }
 
 function getPerformanceGrade(percentage: number): string {
