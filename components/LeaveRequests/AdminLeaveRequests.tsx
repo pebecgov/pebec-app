@@ -15,7 +15,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
-import { EyeIcon, PlusIcon } from "@heroicons/react/24/outline";
+import { ArrowDownTrayIcon, EyeIcon, PlusIcon } from "@heroicons/react/24/outline";
 import {
   CalendarDaysIcon,
   ClockIcon,
@@ -30,6 +30,11 @@ import {
 } from "./LeaveOverviewStaffDialog";
 import { cn } from "@/lib/utils";
 import { isAuthorizedTaskAdmin as isAuthorizedTaskAdminClient } from "@/lib/authorizedTaskAdmins";
+import {
+  defaultExportFromMonth,
+  defaultExportToMonth,
+  exportLeaveRequestsToExcel,
+} from "@/lib/leaveExcelExport";
 import { toast } from "sonner";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
@@ -40,6 +45,8 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { Label } from "@/components/ui/label";
+import { Input } from "@/components/ui/input";
 import StaffLeaveRequests from "./StaffLeaveRequests";
 
 type StatusFilter = "all" | "pending" | "approved" | "rejected";
@@ -81,6 +88,8 @@ const MODAL_TITLES: Record<Exclude<OverviewModalKey, null>, string> = {
 export default function AdminLeaveRequests() {
   const currentUser = useQuery(api.users.getCurrentUsers);
   const canReviewLeave = isAuthorizedTaskAdminClient(currentUser ?? null);
+  // Any admin who can open this page can export; record/review stays task-admin only.
+  const canExportLeave = currentUser?.role === "admin";
 
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
   const overview = useQuery(api.leaveRequests.getAdminLeaveOverview, {});
@@ -90,9 +99,36 @@ export default function AdminLeaveRequests() {
   const [overviewModal, setOverviewModal] = useState<OverviewModalKey>(null);
   const [recalcOpen, setRecalcOpen] = useState(false);
   const [recalculating, setRecalculating] = useState(false);
+  const [exportFromMonth, setExportFromMonth] = useState(defaultExportFromMonth);
+  const [exportToMonth, setExportToMonth] = useState(defaultExportToMonth);
   const recalculateWorkingDays = useMutation(
     api.leaveRequests.recalculateLeaveWorkingDays
   );
+
+  const handleExportExcel = () => {
+    if (!allRequests) {
+      toast.error("Leave data is still loading");
+      return;
+    }
+    try {
+      const { rowCount, fileName } = exportLeaveRequestsToExcel(
+        allRequests.map((r) => ({
+          applicantUserId: r.applicantUserId,
+          applicantName: r.applicantName,
+          startDate: r.startDate,
+          endDate: r.endDate,
+          workingDays: r.workingDays,
+          leaveYear: r.leaveYear,
+          status: r.status,
+        })),
+        exportFromMonth,
+        exportToMonth
+      );
+      toast.success(`Exported ${rowCount} staff to ${fileName}`);
+    } catch (err: unknown) {
+      toast.error(err instanceof Error ? err.message : "Export failed");
+    }
+  };
 
   const requests = useMemo(() => {
     if (!allRequests) return undefined;
@@ -193,60 +229,125 @@ export default function AdminLeaveRequests() {
             staff, not number of leave records.
           </p>
         </div>
-        {canReviewLeave && (
-          <div className="flex flex-wrap gap-2 shrink-0">
-            {/* <Button type="button" variant="outline" onClick={() => setRecalcOpen(true)}>
-              Recalculate working days
-            </Button>
-            <Dialog open={recalcOpen} onOpenChange={setRecalcOpen}>
-              <DialogContent>
-                <DialogHeader>
-                  <DialogTitle>Recalculate leave working days?</DialogTitle>
-                  <DialogDescription>
-                    This updates every leave request using the current rules: weekends and Nigeria
-                    public holidays are excluded. Already-approved leave will use the new counts
-                    for annual balance.
-                  </DialogDescription>
-                </DialogHeader>
-                <DialogFooter>
+        {(canExportLeave || canReviewLeave) && (
+          <div className="flex flex-col items-stretch gap-3 sm:items-end shrink-0">
+            {canExportLeave && (
+              <div className="w-full max-w-xl rounded-xl border border-emerald-200/80 bg-gradient-to-br from-emerald-50 to-white p-4 shadow-sm sm:min-w-[22rem]">
+                <p className="text-sm font-semibold text-emerald-900">Export leave report</p>
+                <p className="mt-0.5 text-xs text-emerald-800/70">
+                  Choose the month range, then download a styled Excel sheet.
+                </p>
+                <div className="mt-3 flex flex-col gap-3 sm:flex-row sm:items-end">
+                  <div className="min-w-0 flex-1 space-y-1.5">
+                    <Label
+                      htmlFor="leave-export-from"
+                      className="text-xs font-medium text-emerald-900/80"
+                    >
+                      From
+                    </Label>
+                    <Input
+                      id="leave-export-from"
+                      type="month"
+                      value={exportFromMonth}
+                      onChange={(e) => {
+                        const next = e.target.value;
+                        setExportFromMonth(next);
+                        if (next && exportToMonth && next > exportToMonth) {
+                          setExportToMonth(next);
+                        }
+                      }}
+                      className="h-10 w-full min-w-[12rem] bg-white text-sm"
+                    />
+                  </div>
+                  <div className="min-w-0 flex-1 space-y-1.5">
+                    <Label
+                      htmlFor="leave-export-to"
+                      className="text-xs font-medium text-emerald-900/80"
+                    >
+                      To
+                    </Label>
+                    <Input
+                      id="leave-export-to"
+                      type="month"
+                      value={exportToMonth}
+                      onChange={(e) => {
+                        const next = e.target.value;
+                        setExportToMonth(next);
+                        if (next && exportFromMonth && next < exportFromMonth) {
+                          setExportFromMonth(next);
+                        }
+                      }}
+                      className="h-10 w-full min-w-[12rem] bg-white text-sm"
+                    />
+                  </div>
                   <Button
-                    variant="outline"
-                    disabled={recalculating}
-                    onClick={() => setRecalcOpen(false)}
+                    type="button"
+                    className="h-10 shrink-0 bg-emerald-600 hover:bg-emerald-700"
+                    disabled={!allRequests}
+                    onClick={handleExportExcel}
                   >
-                    Cancel
+                    <ArrowDownTrayIcon className="mr-2 h-4 w-4" />
+                    Export Excel
                   </Button>
-                  <Button
-                    disabled={recalculating}
-                    onClick={async () => {
-                      try {
-                        setRecalculating(true);
-                        const result = await recalculateWorkingDays({});
-                        toast.success(
-                          `Updated ${result.updatedCount} of ${result.totalChecked} request(s)`
-                        );
-                        setRecalcOpen(false);
-                      } catch (err: unknown) {
-                        toast.error(
-                          err instanceof Error ? err.message : "Recalculation failed"
-                        );
-                      } finally {
-                        setRecalculating(false);
-                      }
-                    }}
-                  >
-                    {recalculating ? "Recalculating…" : "Recalculate all"}
-                  </Button>
-                </DialogFooter>
-              </DialogContent>
-            </Dialog> */}
-            <Button
-              className="bg-green-600 hover:bg-green-700"
-              onClick={() => setRecordOpen(true)}
-            >
-              <PlusIcon className="mr-2 h-4 w-4" />
-              Record staff leave
-            </Button>
+                </div>
+              </div>
+            )}
+            {canReviewLeave && (
+              <div className="flex flex-wrap gap-2 justify-end">
+                {/* <Button type="button" variant="outline" onClick={() => setRecalcOpen(true)}>
+                  Recalculate working days
+                </Button>
+                <Dialog open={recalcOpen} onOpenChange={setRecalcOpen}>
+                  <DialogContent>
+                    <DialogHeader>
+                      <DialogTitle>Recalculate leave working days?</DialogTitle>
+                      <DialogDescription>
+                        This updates every leave request using the current rules: weekends and Nigeria
+                        public holidays are excluded. Already-approved leave will use the new counts
+                        for annual balance.
+                      </DialogDescription>
+                    </DialogHeader>
+                    <DialogFooter>
+                      <Button
+                        variant="outline"
+                        disabled={recalculating}
+                        onClick={() => setRecalcOpen(false)}
+                      >
+                        Cancel
+                      </Button>
+                      <Button
+                        disabled={recalculating}
+                        onClick={async () => {
+                          try {
+                            setRecalculating(true);
+                            const result = await recalculateWorkingDays({});
+                            toast.success(
+                              `Updated ${result.updatedCount} of ${result.totalChecked} request(s)`
+                            );
+                            setRecalcOpen(false);
+                          } catch (err: unknown) {
+                            toast.error(
+                              err instanceof Error ? err.message : "Recalculation failed"
+                            );
+                          } finally {
+                            setRecalculating(false);
+                          }
+                        }}
+                      >
+                        {recalculating ? "Recalculating…" : "Recalculate all"}
+                      </Button>
+                    </DialogFooter>
+                  </DialogContent>
+                </Dialog> */}
+                <Button
+                  className="bg-green-600 hover:bg-green-700"
+                  onClick={() => setRecordOpen(true)}
+                >
+                  <PlusIcon className="mr-2 h-4 w-4" />
+                  Record staff leave
+                </Button>
+              </div>
+            )}
           </div>
         )}
       </div>
