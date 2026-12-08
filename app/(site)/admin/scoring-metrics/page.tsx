@@ -22,6 +22,7 @@ import { BulkPdfDownloader } from "@/components/Admin/BulkPdfDownloader";
 
 // Import utility files
 import { generateDashboardPDF } from "@/lib/dashboardPdfGenerator";
+import { generateBfaLeaguePdfs } from "@/lib/bfaLeaguePdfGenerator";
 import {
   isExcludedFromDashboardReport,
   isNewlyOnboardedExemptMda,
@@ -596,6 +597,19 @@ export default function ScoringMetricsPage() {
     });
   };
 
+  const handleGenerateLeaguePDFs = async () => {
+    const processedData = processDashboardMdaData(mdaFilter, ministryFilter);
+    if (!processedData.length) {
+      toast.error("No MDA data available for league PDFs");
+      return;
+    }
+    await generateBfaLeaguePdfs({
+      liveDashboardData: processedData,
+      year: dashboardYear,
+      efficiencyConfig: liveDashboardData?.efficiencyConfig ?? efficiencyConfig ?? undefined,
+    });
+  };
+
   const handleGenerateRegionalAveragesPDF = async () => {
     if (!regionalAverages) {
       toast.error("Regional data is still loading");
@@ -829,6 +843,7 @@ export default function ScoringMetricsPage() {
             setIsLoadingDetails={setIsLoadingDetails}
             processDashboardMdaData={processDashboardMdaData}
             handleGenerateDashboardPDF={handleGenerateDashboardPDF}
+            handleGenerateLeaguePDFs={handleGenerateLeaguePDFs}
             convex={convex}
           />
         ) : activeTab === 'configuration' ? (

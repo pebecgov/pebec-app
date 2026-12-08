@@ -30,3 +30,21 @@ export function isAuthorizedTaskAdmin(
     AUTHORIZED_TASK_ADMIN_EMAILS.includes(email)
   );
 }
+
+/** Permission path granted via User Management → Additional Admin Access. */
+export const TASK_MANAGEMENT_PERMISSION = "/admin/tasks";
+
+/**
+ * Who can use Task Management (see/create/assign everyone's tasks).
+ * Full admins always can; staff (or others) need `/admin/tasks` in `permissions`.
+ */
+export function canManageAllTasks(
+  user:
+    | { role?: string; permissions?: string[] | null }
+    | null
+    | undefined
+): boolean {
+  if (!user) return false;
+  if (user.role === "admin") return true;
+  return (user.permissions ?? []).includes(TASK_MANAGEMENT_PERMISSION);
+}
