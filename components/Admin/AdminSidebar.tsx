@@ -6,8 +6,8 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { SignOutButton } from "@clerk/nextjs";
 import { FaChevronDown, FaChevronUp, FaAngleDoubleLeft, FaAngleDoubleRight, FaFileArchive, FaRegFileArchive } from "react-icons/fa";
-import { ChartAreaIcon, LogOut, NotebookPenIcon, ChartBarIcon } from "lucide-react";
-import { ChevronDownIcon, ChevronUpIcon, ArrowLeftCircleIcon, ArrowRightCircleIcon, HomeIcon, ClipboardDocumentIcon, PresentationChartBarIcon, UserGroupIcon, DocumentIcon, EnvelopeIcon, PuzzlePieceIcon, BookOpenIcon, UserCircleIcon, ExclamationTriangleIcon, CalendarDaysIcon, MapPinIcon, CalculatorIcon, ShieldCheckIcon } from "@heroicons/react/24/outline";
+import { ChartAreaIcon, LogOut, NotebookPenIcon, ChartBarIcon, MapPin } from "lucide-react";
+import { ChevronDownIcon, ChevronUpIcon, ArrowLeftCircleIcon, ArrowRightCircleIcon, HomeIcon, ClipboardDocumentIcon, PresentationChartBarIcon, UserGroupIcon, DocumentIcon, EnvelopeIcon, PuzzlePieceIcon, BookOpenIcon, UserCircleIcon, ExclamationTriangleIcon, CalendarDaysIcon, CalculatorIcon, ShieldCheckIcon } from "@heroicons/react/24/outline";
 import Image from "next/image";
 import { useQuery } from "convex/react";
 import { api } from "@/convex/_generated/api";
@@ -20,7 +20,10 @@ export default function Sidebar({
   const currentUser = useQuery(api.users.getCurrentUsers);
   const allowedPaths = currentUser?.permissions || [];
   const userRole = currentUser?.role;
-  const pendingLeaveCount = useQuery(api.leaveRequests.getPendingLeaveRequestCount, {});
+  const pendingLeaveCount = useQuery(
+    api.leaveRequests.getPendingLeaveRequestCount,
+    currentUser?.role === "admin" ? {} : "skip",
+  );
 
   // Admin users should always see all items
   // For staff users, only show what they have explicit permissions for
@@ -69,6 +72,16 @@ export default function Sidebar({
     }, {
       name: "Feedback",
       path: "/admin/feedback"
+    }]
+  }, {
+    name: "Field Monitor",
+    icon: <MapPin className="w-5 h-5" />,
+    items: [{
+      name: "Feedback",
+      path: "/admin/field-monitor-feedback"
+    }, {
+      name: "Locations",
+      path: "/admin/locations"
     }]
   }, {
     name: "BFA Scoring",

@@ -4,26 +4,18 @@
 import { useState } from "react";
 import { useQuery } from "convex/react";
 import { api } from "@/convex/_generated/api";
+import { Doc } from "@/convex/_generated/dataModel";
 import { Button } from "@/components/ui/button";
 import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import FillReportForm from "./FillReportForm";
-interface ReportTemplate {
-  _id: string;
-  title: string;
-  description?: string;
-  role: "admin" | "user" | "mda" | "staff" | "sub_national" | "federal" | "deputies" | "magistrates" | "state_governor" | "president" | "vice_president";
-  createdBy: string;
-  headers: {
-    name: string;
-    type: "text" | "number" | "textarea" | "dropdown" | "checkbox";
-    options?: string[];
-  }[];
-}
+
+type ReportTemplateRole = Doc<"report_templates">["role"];
+
 export default function ReportTemplatesList() {
-  const [selectedRole, setSelectedRole] = useState<"admin" | "mda" | "staff" | "sub_national" | "federal" | "deputies" | "magistrates" | "state_governor" | "president" | "vice_president" | "all">("all");
+  const [selectedRole, setSelectedRole] = useState<ReportTemplateRole | "all">("all");
   const [isDialogOpen, setIsDialogOpen] = useState(false);
-  const [selectedTemplate, setSelectedTemplate] = useState<ReportTemplate | null>(null);
+  const [selectedTemplate, setSelectedTemplate] = useState<Doc<"report_templates"> | null>(null);
   const reportTemplates = useQuery(api.internal_reports.getReportTemplates, selectedRole === "all" ? "skip" : {
     role: selectedRole
   }) || [];

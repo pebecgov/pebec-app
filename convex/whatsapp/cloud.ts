@@ -338,6 +338,13 @@ async function downloadWhatsAppMedia(
     typeof metaJson.url === "string"
       ? metaJson.url
       : null;
+  const mimeType =
+    typeof metaJson === "object" &&
+    metaJson !== null &&
+    "mime_type" in metaJson &&
+    typeof metaJson.mime_type === "string"
+      ? metaJson.mime_type
+      : undefined;
   if (!url) {
     throw new Error("WhatsApp media URL missing");
   }
@@ -348,7 +355,12 @@ async function downloadWhatsAppMedia(
     throw new Error("Failed to download WhatsApp media");
   }
   const blob = await file.blob();
-  return await ctx.storage.store(blob);
+  // Preserve Meta mime_type so post-upload allowlist validation can succeed.
+  const typedBlob =
+    mimeType && !blob.type
+      ? new Blob([await blob.arrayBuffer()], { type: mimeType })
+      : blob;
+  return await ctx.storage.store(typedBlob);
 }
 
 export const handleInbound = action({

@@ -8,6 +8,7 @@ import { api } from "@/convex/_generated/api";
 import { useQuery } from "convex/react";
 import Link from "next/link";
 import { FaSearch } from "react-icons/fa";
+import { storeGuestTicketVerify } from "@/lib/guestTicketVerify";
 export default function CheckStatusPage() {
   const [ticketNumber, setTicketNumber] = useState("");
   const [contactInfo, setContactInfo] = useState("");
@@ -28,6 +29,15 @@ export default function CheckStatusPage() {
       setLoading(ticket === undefined);
     }
   }, [ticket, isValid, submitted]);
+  useEffect(() => {
+    if (!ticket) return;
+    storeGuestTicketVerify({
+      ticketId: ticket._id,
+      ticketNumber: ticket.ticketNumber,
+      email: isEmail ? contactInfo : undefined,
+      phoneNumber: !isEmail ? contactInfo : undefined,
+    });
+  }, [ticket, contactInfo, isEmail]);
   const handleSearch = () => {
     if (!isValid) return;
     setSubmitted(true);

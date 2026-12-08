@@ -18,6 +18,9 @@ const categoryLabel: Record<string, string> = {
   task: "Task",
   leave: "Leave",
   bfa: "BFA / Scoring",
+  location: "Location",
+  field_monitor: "Field Monitor",
+  ticket: "Ticket",
 };
 
 const actionLabel: Record<string, string> = {
@@ -25,11 +28,20 @@ const actionLabel: Record<string, string> = {
   "user.deleted": "User deleted",
   "user.role_request_approved": "Role request approved",
   "user.role_request_rejected": "Role request rejected",
+  "user.location_changed": "Location assigned/changed",
   "task.completion_reviewed": "Task completion reviewed",
   "leave.reviewed": "Leave reviewed",
   "leave.admin_recorded": "Leave recorded by admin",
   "bfa.mda_score_saved": "MDA score saved",
   "bfa.state_score_saved": "State score saved",
+  "location.created": "Location created",
+  "location.updated": "Location updated",
+  "location.set_active": "Location activated/deactivated",
+  "field_monitor.entry_created": "FM entry created",
+  "field_monitor.feedback_escalated": "FM feedback escalated",
+  "field_monitor.feedback_dismissed": "FM feedback dismissed",
+  "field_monitor.anomaly_flagged": "FM anomaly flagged",
+  "ticket.deleted": "Ticket deleted",
 };
 
 const categoryBadgeClass: Record<string, string> = {
@@ -37,6 +49,9 @@ const categoryBadgeClass: Record<string, string> = {
   task: "bg-purple-100 text-purple-800",
   leave: "bg-amber-100 text-amber-800",
   bfa: "bg-green-100 text-green-800",
+  location: "bg-cyan-100 text-cyan-800",
+  field_monitor: "bg-emerald-100 text-emerald-800",
+  ticket: "bg-rose-100 text-rose-800",
 };
 
 function useDebouncedValue<T>(value: T, delayMs = 300): T {
@@ -61,7 +76,14 @@ function buildFilterArgs(
     category:
       categoryFilter === "all"
         ? undefined
-        : (categoryFilter as "user" | "task" | "leave" | "bfa"),
+        : (categoryFilter as
+            | "user"
+            | "task"
+            | "leave"
+            | "bfa"
+            | "location"
+            | "field_monitor"
+            | "ticket"),
     action: actionFilter === "all" ? undefined : (actionFilter as any),
     startDate: startDate || undefined,
     endDate: endDate || undefined,
@@ -185,7 +207,8 @@ export default function AuditLog() {
           Audit Log
         </CardTitle>
         <p className="text-sm text-gray-500">
-          Key admin actions: role changes, user deletions, task approvals, leave reviews, and BFA scoring.
+          Key admin actions: role changes, location assignment, Field Monitor
+          captures/escalations, task approvals, leave reviews, and BFA scoring.
         </p>
       </CardHeader>
       <CardContent>
@@ -201,6 +224,9 @@ export default function AuditLog() {
                 <SelectItem value="task">Task</SelectItem>
                 <SelectItem value="leave">Leave</SelectItem>
                 <SelectItem value="bfa">BFA / Scoring</SelectItem>
+                <SelectItem value="location">Location</SelectItem>
+                <SelectItem value="field_monitor">Field Monitor</SelectItem>
+                <SelectItem value="ticket">Ticket</SelectItem>
               </SelectContent>
             </Select>
 

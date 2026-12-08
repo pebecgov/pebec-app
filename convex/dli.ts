@@ -2,7 +2,7 @@
 import { mutation, query } from "./_generated/server";
 import { v } from "convex/values";
 import { getCurrentUserOrThrow, filterAdminsForNotifications } from "./users";
-import { api } from "./_generated/api";
+import { api, internal } from "./_generated/api";
 export const createDliTemplate = mutation({
   args: {
     title: v.string(),
@@ -155,7 +155,7 @@ export const startDLI = mutation({
           </div>
         </div>
       `;
-      await ctx.scheduler.runAfter(0, api.sendEmail.sendEmail, {
+      await ctx.scheduler.runAfter(0, internal.sendEmail.sendEmailInternal, {
         to: governor.email,
         subject: `New DLI Started in ${args.state}`,
         html: emailBody
@@ -257,7 +257,7 @@ export const completeStep = mutation({
         </div>
       </div>
     `;
-    await ctx.scheduler.runAfter(0, api.sendEmail.sendEmail, {
+    await ctx.scheduler.runAfter(0, internal.sendEmail.sendEmailInternal, {
       to: governor.email,
       subject: `Citizen Completed Step in DLI: ${dliTemplate.title}`,
       html: emailHtml

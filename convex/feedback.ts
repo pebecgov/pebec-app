@@ -1,7 +1,7 @@
 // 🚨 This project contains licensed components. Unauthorized use outside this project is prohibited and may result in legal action.
 import { mutation, query } from "./_generated/server";
 import { v } from "convex/values";
-import { api } from "./_generated/api";
+import { api, internal } from "./_generated/api";
 import {
   filterAdminsForNotifications,
   getCurrentUser,
@@ -100,7 +100,7 @@ export const submitFeedback = mutation({
 
     for (const admin of admins) {
       if (!admin.email) continue;
-      await ctx.scheduler.runAfter(0, api.sendEmail.sendEmail, {
+      await ctx.scheduler.runAfter(0, internal.sendEmail.sendEmailInternal, {
         to: admin.email,
         subject: "New Feedback Received",
         html: emailTemplate,
@@ -227,7 +227,7 @@ export const replyToFeedback = mutation({
       status: "replied",
     });
 
-    await ctx.scheduler.runAfter(0, api.email.sendEmail, {
+    await ctx.scheduler.runAfter(0, internal.email.sendEmail, {
       to: feedback.email,
       subject: `Re: Your PEBEC Feedback`,
       html: `

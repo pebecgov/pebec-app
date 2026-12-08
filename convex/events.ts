@@ -7,7 +7,7 @@ import { v } from "convex/values";
 import { PDFDocument, rgb } from 'pdf-lib';
 import QRCode from 'qrcode';
 import { formatDate } from "@/lib/utils";
-import { api } from "./_generated/api";
+import { api, internal } from "./_generated/api";
 import sharp from "sharp";
 export const createEvent = mutation({
   args: {
@@ -280,7 +280,7 @@ export const rsvpEvent = mutation({
       <p><strong>Ticket Number:</strong> ${ticketNumber}</p>
       <p><strong>Registrant:</strong> ${firstName} ${lastName} (${email})</p>
     `;
-        await ctx.scheduler.runAfter(0, api.sendEmail.sendEmail, {
+        await ctx.scheduler.runAfter(0, internal.sendEmail.sendEmailInternal, {
           to: admin.email,
           subject: `New RSVP for "${event.title}"`,
           html: emailHtml
@@ -819,7 +819,7 @@ export const editEvent = mutation({
     const changeDetails = changes.length ? `<ul>${changes.map(c => `<li>${c}</li>`).join("")}</ul>` : "<p>No major details were changed.</p>";
     for (const reg of registrations) {
       if (reg.email) {
-        await ctx.scheduler.runAfter(0, api.sendEmail.sendEmail, {
+        await ctx.scheduler.runAfter(0, internal.sendEmail.sendEmailInternal, {
           to: reg.email,
           subject: `Event "${updateData.title}" has been updated`,
           html: `
@@ -890,7 +890,7 @@ export const deleteEvent = mutation({
     const registrations = await ctx.db.query("event_registrations").withIndex("byEvent", q => q.eq("eventId", eventId)).collect();
     for (const reg of registrations) {
       if (reg.email) {
-        await ctx.scheduler.runAfter(0, api.sendEmail.sendEmail, {
+        await ctx.scheduler.runAfter(0, internal.sendEmail.sendEmailInternal, {
           to: reg.email,
           subject: `Event "${event.title}" has been canceled`,
           html: `<p>We're sorry to inform you that the event <strong>${event.title}</strong> has been canceled.</p>`

@@ -3,7 +3,7 @@
 import { mutation, query, internalMutation } from "./_generated/server";
 import { v } from "convex/values";
 import { getCurrentUserOrThrow, getAdminsForSaberReminders, getExternalCcForSaberReminders } from "./users";
-import { api } from "./_generated/api";
+import { api, internal } from "./_generated/api";
 
 // Nigerian states for validation
 const NIGERIA_STATES = [
@@ -838,7 +838,7 @@ export const sendDeadlineReminderEmail = mutation({
     `;
 
     // Send email to the saber agent
-    await ctx.scheduler.runAfter(0, api.sendEmail.sendEmail, {
+    await ctx.scheduler.runAfter(0, internal.sendEmail.sendEmailInternal, {
       to: user.email,
       subject: `${urgencyText}: SABER Deadline - ${deadline.indicator} (${args.daysUntilDeadline} days remaining)`,
       html: emailHtml
@@ -897,7 +897,7 @@ export const sendDeadlineReminderEmail = mutation({
             </div>
           `;
 
-          await ctx.scheduler.runAfter(0, api.sendEmail.sendEmail, {
+          await ctx.scheduler.runAfter(0, internal.sendEmail.sendEmailInternal, {
                 to: ccEmail,
             subject: `[CC] ${urgencyText}: SABER Deadline - ${deadline.indicator} (${args.daysUntilDeadline} days remaining)`,
             html: adminEmailHtml
@@ -1124,7 +1124,7 @@ export const triggerCustomReminder = mutation({
 
           // Send email to the saber agent
           console.log(`Scheduling email for agent: ${agent.email}`);
-          await ctx.scheduler.runAfter(0, api.sendEmail.sendEmail, {
+          await ctx.scheduler.runAfter(0, internal.sendEmail.sendEmailInternal, {
             to: agent.email,
             subject: `${urgencyText}: SABER Deadline - ${deadline.indicator} (${daysUntilDeadline} days remaining)`,
             html: emailHtml
@@ -1179,7 +1179,7 @@ export const triggerCustomReminder = mutation({
                 </div>
               `;
 
-              await ctx.scheduler.runAfter(0, api.sendEmail.sendEmail, {
+              await ctx.scheduler.runAfter(0, internal.sendEmail.sendEmailInternal, {
                 to: ccEmail,
                 subject: `[CC] ${urgencyText}: SABER Deadline - ${deadline.indicator} (${daysUntilDeadline} days remaining)`,
                 html: adminEmailHtml
@@ -1308,7 +1308,7 @@ export const testAdminCCLogic = mutation({
 
     // Send a test email to each CC target
     for (const ccEmail of uniqueCcTargets) {
-        await ctx.scheduler.runAfter(0, api.sendEmail.sendEmail, {
+        await ctx.scheduler.runAfter(0, internal.sendEmail.sendEmailInternal, {
         to: ccEmail!,
         subject: `[TEST] Admin/External CC Logic Test`,
         html: `<p>This is a test email to verify that the admin/external CC logic is working correctly.</p>

@@ -300,6 +300,38 @@ export default function AdminTicketDetailsPage() {
                     <FaBuilding className="text-gray-600" />
                     <span><strong>MDA:</strong> {ticket.assignedMDAName || ticket.assignedMDA}</span>
                   </div>
+                  {(ticket.source || ticket.submittedByFieldMonitorName || ticket.locationName) && (
+                    <>
+                      <div className="flex items-center gap-2">
+                        <FaFileAlt className="text-gray-600" />
+                        <span>
+                          <strong>Source:</strong>{" "}
+                          {ticket.source === "field_monitor"
+                            ? "Field Monitor"
+                            : ticket.source === "whatsapp"
+                              ? "WhatsApp"
+                              : "Web"}
+                        </span>
+                      </div>
+                      {ticket.submittedByFieldMonitorName && (
+                        <div className="flex items-center gap-2">
+                          <FaUser className="text-gray-600" />
+                          <span>
+                            <strong>Field Monitor:</strong>{" "}
+                            {ticket.submittedByFieldMonitorName}
+                          </span>
+                        </div>
+                      )}
+                      {ticket.locationName && (
+                        <div className="flex items-center gap-2">
+                          <FaMapMarkerAlt className="text-gray-600" />
+                          <span>
+                            <strong>Capture location:</strong> {ticket.locationName}
+                          </span>
+                        </div>
+                      )}
+                    </>
+                  )}
                 </div>
               </div>
         

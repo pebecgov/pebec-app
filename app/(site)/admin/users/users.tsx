@@ -21,6 +21,7 @@ import * as XLSX from "xlsx";
 import { toast } from "sonner";
 import { formatRole, formatWorkstream, formatRoleAndWorkstream } from "@/lib/formatters";
 import Loader from "@/components/Loader";
+import { Id } from "@/convex/_generated/dataModel";
 
 const formatDateTime = (value?: number) => {
   if (!value) return "—";
@@ -34,6 +35,10 @@ const formatDateTime = (value?: number) => {
 export default function Admin() {
   const convex = useConvex();
   const mdas = useQuery(api.users.getMDAs) || [];
+  const allLocations = useQuery(api.locations.listLocations, {}) || [];
+  const activeLocations = useQuery(api.locations.listLocations, {
+    activeOnly: true,
+  }) || [];
   const assignUserToMDA = useMutation(api.users.assignUserToMDA);
   const updateUserRoleInConvex = useMutation(api.users.updateUserRoleInConvex);
   const removeUserFromMDA = useMutation(api.users.removeUserFromMDA);
@@ -57,9 +62,22 @@ export default function Admin() {
   const [dialogOpen, setDialogOpen] = useState(false);
   const [activeUserId, setActiveUserId] = useState<string | null>(null);
   const [selectedState, setSelectedState] = useState<string>("");
+  const [selectedLocationId, setSelectedLocationId] = useState<Id<"locations"> | "">("");
+  const [locationError, setLocationError] = useState("");
   const nigeriaStates = ["Abia", "Adamawa", "Akwa Ibom", "Anambra", "Bauchi", "Bayelsa", "Benue", "Borno", "Cross River", "Delta", "Ebonyi", "Edo", "Ekiti", "Enugu", "FCT", "Gombe", "Imo", "Jigawa", "Kaduna", "Kano", "Katsina", "Kebbi", "Kogi", "Kwara", "Lagos", "Nasarawa", "Niger", "Ogun", "Ondo", "Osun", "Oyo", "Plateau", "Rivers", "Sokoto", "Taraba", "Yobe", "Zamfara"];
   const [selectedMdaFilter, setSelectedMdaFilter] = useState("all");
   const [mdaSearch, setMdaSearch] = useState("");
+  const locationNameById = Object.fromEntries(
+    allLocations.map((location) => [location._id, `${location.name} (${location.state})`]),
+  );
+  const locationOptions = (() => {
+    const byId = new Map(activeLocations.map((location) => [location._id, location]));
+    if (selectedLocationId && !byId.has(selectedLocationId)) {
+      const current = allLocations.find((location) => location._id === selectedLocationId);
+      if (current) byId.set(current._id, current);
+    }
+    return Array.from(byId.values()).sort((a, b) => a.name.localeCompare(b.name));
+  })();
   const { results: users, status, loadMore } = usePaginatedQuery(
     api.users.listUsers,
     {
@@ -107,6 +125,8 @@ export default function Admin() {
         setSelectedRole(user.role ?? "user");
         setSelectedStream(user.staffStream ?? "");
         setSelectedState(user.state ?? "");
+        setSelectedLocationId(user.locationId ?? "");
+        setLocationError("");
         
         // Handle permissions for both admin and staff users
         if (user.role === "admin" || user.role === "staff") {
@@ -157,9 +177,29 @@ export default function Admin() {
   }, [selectedUser, users, mdas]);
   const handleSave = async () => {
     if (!selectedUser) return;
+    setLocationError("");
+    if (["state_governor", "saber_agent", "magistrates", "deputies"].includes(selectedRole)) {
+      if (!selectedState || selectedState.trim() === "") {
+        toast("Missing State", {
+          description: "Please select a state for this role."
+        });
+        return;
+      }
+    }
+    const staffHasFieldMonitor =
+      selectedRole === "staff" && permissions.includes("/field_monitor");
+    if (selectedRole === "field_monitor" || staffHasFieldMonitor) {
+      if (!selectedLocationId) {
+        setLocationError(
+          selectedRole === "field_monitor"
+            ? "Please select a location for Field Monitor."
+            : "Please select a location when granting Field Monitor access to staff.",
+        );
+        return;
+      }
+    }
     setIsLoading(true);
     setActiveUserId(null);
-    setSelectedState("");
     try {
       const formData = new FormData();
       formData.append("id", selectedUser);
@@ -167,18 +207,10 @@ export default function Admin() {
       if (selectedRole === "staff" && selectedStream.trim()) {
         formData.append("staffStream", selectedStream);
       }
+      // Clerk first (role only — location stays in Convex), then Convex dual-write.
       await setRole(formData);
       const existingUser = users?.find(u => u.clerkUserId === selectedUser);
       const wasInMDA = !!existingUser?.mdaId;
-      if (["state_governor", "saber_agent", "magistrates", "deputies"].includes(selectedRole)) {
-        if (!selectedState || selectedState.trim() === "") {
-          toast("Missing State", {
-            description: "Please select a state for this role."
-          });
-          setIsLoading(false);
-          return;
-        }
-      }
       const convexPayload = {
         clerkUserId: selectedUser,
         role: selectedRole,
@@ -190,7 +222,11 @@ export default function Admin() {
         } : {}),
         ...(["reform_champion", "state_governor", "saber_agent", "magistrates", "deputies"].includes(selectedRole) ? {
           state: selectedState.trim()
-        } : {})
+        } : {}),
+        ...((selectedRole === "field_monitor" || staffHasFieldMonitor) &&
+        selectedLocationId
+          ? { locationId: selectedLocationId }
+          : {}),
       };
       console.log("⛳ Convex Payload:", convexPayload);
       await updateUserRoleInConvex(convexPayload);
@@ -207,7 +243,7 @@ export default function Admin() {
         });
       }
       toast("User role updated", {
-        description: `Role changed to ${selectedRole}`
+        description: `Role changed to ${formatRole(selectedRole)}`
       });
       setDialogOpen(false);
       setSelectedUser(null);
@@ -215,6 +251,8 @@ export default function Admin() {
       setSelectedStream("");
       setSelectedMda("");
       setSelectedState("");
+      setSelectedLocationId("");
+      setLocationError("");
       setPermissions([]);
     } catch (error) {
       console.error("❌ Error updating user:", error);
@@ -243,7 +281,19 @@ export default function Admin() {
         "Email": user.email ?? "—",
         "Phone": user.phoneNumber ?? "—",
         "Role": user.role ? formatRole(user.role) : "—",
-        "Stream / MDA": user.role === "staff" ? (user.staffStream ? formatWorkstream(user.staffStream) : "—") : (user.mdaName ?? "—"),
+        "Stream / MDA / Location":
+          user.role === "staff"
+            ? [
+                user.staffStream ? formatWorkstream(user.staffStream) : null,
+                user.locationId
+                  ? `FM: ${locationNameById[user.locationId] ?? "—"}`
+                  : null,
+              ]
+                .filter(Boolean)
+                .join(" · ") || "—"
+            : user.role === "field_monitor"
+            ? (user.locationId ? locationNameById[user.locationId] ?? "—" : "—")
+            : (user.mdaName ?? "—"),
         ...(selectedRoleFilter === "saber_agent" ? { "State": user.state ?? "—" } : {}),
         "Last Approved By": latestApproval?.adminName ?? "—",
         "Last Approved At": latestApproval ? formatDateTime(latestApproval.approvedAt) : "—"
@@ -310,6 +360,7 @@ export default function Admin() {
           <SelectItem value="world_bank">World Bank</SelectItem>
           <SelectItem value="ngf">NGF</SelectItem>
           <SelectItem value="dmo">DMO</SelectItem>
+          <SelectItem value="field_monitor">Field Monitor</SelectItem>
         </SelectContent>
       </Select>
     </div>
@@ -380,7 +431,7 @@ export default function Admin() {
               <TableHead>Email</TableHead>
               <TableHead>Phone</TableHead>
               <TableHead>Role</TableHead>
-              <TableHead>Stream / MDA</TableHead>
+              <TableHead>Stream / MDA / Location</TableHead>
               {selectedRoleFilter === "saber_agent" && <TableHead>State</TableHead>}
               <TableHead>Last Approval</TableHead>
               <TableHead className="text-center">Action</TableHead>
@@ -428,7 +479,16 @@ export default function Admin() {
 
           <TableCell className="text-sm text-gray-700 whitespace-nowrap max-w-xs overflow-hidden text-ellipsis">
             {user.role === "staff"
-              ? (user.staffStream ? formatWorkstream(user.staffStream) : "—")
+              ? [
+                  user.staffStream ? formatWorkstream(user.staffStream) : null,
+                  user.locationId
+                    ? `FM: ${locationNameById[user.locationId] ?? "—"}`
+                    : null,
+                ]
+                  .filter(Boolean)
+                  .join(" · ") || "—"
+              : user.role === "field_monitor"
+              ? (user.locationId ? locationNameById[user.locationId] ?? "—" : "—")
               : (user.mdaName ?? "—")}
           </TableCell>
 
@@ -458,6 +518,8 @@ export default function Admin() {
                   setSelectedRole("user");
                   setSelectedStream("");
                   setSelectedMda("");
+                  setSelectedLocationId("");
+                  setLocationError("");
                 }
               }}>
 
@@ -480,6 +542,15 @@ export default function Admin() {
                 <Select onValueChange={val => {
                     setSelectedRole(val as Roles);
                     setHasManuallySelectedRole(true);
+                    if (val !== "field_monitor" && val !== "staff") {
+                      setSelectedLocationId("");
+                      setLocationError("");
+                    }
+                    if (val !== "staff") {
+                      setPermissions((prev) =>
+                        prev.filter((p) => p !== "/field_monitor"),
+                      );
+                    }
                   }} value={selectedRole}>
 
                   <SelectTrigger className="mt-4">
@@ -500,6 +571,7 @@ export default function Admin() {
                     <SelectItem value="world_bank">World Bank</SelectItem>
                     <SelectItem value="ngf">NGF</SelectItem>
                     <SelectItem value="dmo">DMO</SelectItem>
+                    <SelectItem value="field_monitor">Field Monitor</SelectItem>
                   </SelectContent>
                 </Select>
 
@@ -563,6 +635,33 @@ export default function Admin() {
                   </label>
                   <div className="max-h-64 overflow-y-auto border border-gray-200 rounded-md p-3">
                     <div className="grid grid-cols-1 gap-3">
+
+                      {/* Field Monitor Access */}
+                      <div className="border-b border-gray-100 pb-2">
+                        <h4 className="font-medium text-gray-800 mb-2">Field Monitor</h4>
+                        <label className="flex items-center gap-2 text-sm">
+                          <input
+                            type="checkbox"
+                            checked={permissions.includes("/field_monitor")}
+                            onChange={(e) => {
+                              const checked = e.target.checked;
+                              setPermissions((prev) =>
+                                checked
+                                  ? [...prev, "/field_monitor"]
+                                  : prev.filter((p) => p !== "/field_monitor"),
+                              );
+                              if (!checked) {
+                                setSelectedLocationId("");
+                                setLocationError("");
+                              }
+                            }}
+                          />
+                          Field Monitor capture
+                        </label>
+                        <p className="mt-1 text-xs text-gray-500">
+                          Adds Field Monitor inside their staff dashboard (Capture / Entries / Pending) for an assigned location.
+                        </p>
+                      </div>
                       
                       {/* Saber Program Access */}
                       <div className="border-b border-gray-100 pb-2">
@@ -805,6 +904,55 @@ export default function Admin() {
                     💡 These permissions will be added to their existing staff stream permissions
                   </p>
                 </div>}
+
+                {(selectedRole === "field_monitor" ||
+                  (selectedRole === "staff" &&
+                    permissions.includes("/field_monitor"))) && (
+                  <div className="mt-4 w-full">
+                    <label className="block text-sm font-medium text-gray-700 mb-1">
+                      Field Monitor location <span className="text-red-500">*</span>
+                    </label>
+                    <p className="mb-2 text-xs text-gray-500">
+                      Entries from this account are tagged to this location. Staff
+                      open Field Monitor from their staff dashboard.
+                    </p>
+                    <Select
+                      value={selectedLocationId || undefined}
+                      onValueChange={(val) => {
+                        setSelectedLocationId(val as Id<"locations">);
+                        setLocationError("");
+                      }}
+                    >
+                      <SelectTrigger className="w-full whitespace-normal break-words min-h-[2.5rem]">
+                        <SelectValue
+                          placeholder="Select location"
+                          className="whitespace-normal break-words"
+                        />
+                      </SelectTrigger>
+                      <SelectContent className="max-h-64 overflow-auto whitespace-normal break-words">
+                        {locationOptions.length === 0 ? (
+                          <div className="px-3 py-2 text-sm text-gray-500">
+                            No active locations. Create one under Admin → Field Monitor → Locations.
+                          </div>
+                        ) : (
+                          locationOptions.map((location) => (
+                            <SelectItem
+                              key={location._id}
+                              value={location._id}
+                              className="whitespace-normal break-words"
+                            >
+                              {location.name} — {location.state}
+                              {!location.active ? " (inactive)" : ""}
+                            </SelectItem>
+                          ))
+                        )}
+                      </SelectContent>
+                    </Select>
+                    {locationError && (
+                      <p className="mt-1 text-sm text-red-600">{locationError}</p>
+                    )}
+                  </div>
+                )}
 
                 {user.roleApprovalHistory?.length ? (
                   <div className="mt-6 space-y-2">

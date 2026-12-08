@@ -1,12 +1,25 @@
 // 🚨 This project contains licensed components. Unauthorized use outside this project is prohibited and may result in legal action.
 import { mutation, query } from "./_generated/server";
 import { v } from "convex/values";
-import { filterAdminsForNotifications } from "./users";
-import { api } from "./_generated/api";
+import {
+  filterAdminsForNotifications,
+  getCurrentUserOrThrow,
+} from "./users";
+import { api, internal } from "./_generated/api";
 import type { MutationCtx } from "./_generated/server";
 
 const ONE_DAY_MS = 24 * 60 * 60 * 1000;
 const MAX_MESSAGES_PER_DAY = 1;
+
+async function requireAdminOrStaff(
+  ctx: Parameters<typeof getCurrentUserOrThrow>[0],
+) {
+  const user = await getCurrentUserOrThrow(ctx);
+  if (user.role !== "admin" && user.role !== "staff") {
+    throw new Error("Unauthorized: admin or staff access required");
+  }
+  return user;
+}
 
 function normalizeEmail(email: string): string {
   return email.trim().toLowerCase();
@@ -106,7 +119,7 @@ export const createContactMessage = mutation({
     }
 
     // Send email notification to info@pebec.gov.ng
-    await ctx.scheduler.runAfter(1000, api.email.sendEmail, {
+    await ctx.scheduler.runAfter(1000, internal.email.sendEmail, {
       to: "info@pebec.gov.ng",
       subject: `New Contact Message: ${subject}`,
       html: `
@@ -130,6 +143,7 @@ export const getAllContactMessages = query({
     refreshKey: v.optional(v.number()),
   },
   handler: async (ctx, _args) => {
+    await requireAdminOrStaff(ctx);
     return await ctx.db.query("contact_messages").order("desc").collect();
   },
 });
@@ -139,6 +153,7 @@ export const deleteContactMessage = mutation({
     messageId: v.id("contact_messages"),
   },
   handler: async (ctx, { messageId }) => {
+    await requireAdminOrStaff(ctx);
     await ctx.db.delete(messageId);
   },
 });
@@ -153,6 +168,7 @@ export const updateMessageStatus = mutation({
     ),
   },
   handler: async (ctx, { messageId, status }) => {
+    await requireAdminOrStaff(ctx);
     const message = await ctx.db.get(messageId);
     if (!message) throw new Error("Message not found");
 
@@ -196,7 +212,7 @@ export const updateMessageStatus = mutation({
           type: "contact_message_status",
         });
 
-        await ctx.scheduler.runAfter(0, api.email.sendEmail, {
+        await ctx.scheduler.runAfter(0, internal.email.sendEmail, {
           to: user.email,
           subject: `Contact Message Status Update - ${message.subject}`,
           html: `
@@ -217,6 +233,7 @@ export const assignMessagesToStaff = mutation({
     staffNames: v.array(v.string()),
   },
   handler: async (ctx, { messageIds, staffIds, staffNames }) => {
+    await requireAdminOrStaff(ctx);
     for (const messageId of messageIds) {
       await ctx.db.patch(messageId, {
         assignedTo: staffIds,
@@ -240,7 +257,7 @@ export const assignMessagesToStaff = mutation({
         type: "contact_message_assignment",
       });
 
-      await ctx.scheduler.runAfter(0, api.email.sendEmail, {
+      await ctx.scheduler.runAfter(0, internal.email.sendEmail, {
         to: staff.email,
         subject: `New Contact Message(s) Assigned`,
         html: `
@@ -257,6 +274,7 @@ export const markAsViewed = mutation({
     messageId: v.id("contact_messages"),
   },
   handler: async (ctx, { messageId }) => {
+    await requireAdminOrStaff(ctx);
     const message = await ctx.db.get(messageId);
     if (!message) throw new Error("Message not found");
 
@@ -275,6 +293,7 @@ export const replyToMessage = mutation({
     replyMessage: v.string(),
   },
   handler: async (ctx, { messageId, replyMessage }) => {
+    await requireAdminOrStaff(ctx);
     const message = await ctx.db.get(messageId);
     if (!message) throw new Error("Message not found");
 
@@ -284,7 +303,7 @@ export const replyToMessage = mutation({
     });
 
     // Send reply email to the original sender
-    await ctx.scheduler.runAfter(0, api.email.sendEmail, {
+    await ctx.scheduler.runAfter(0, internal.email.sendEmail, {
       to: message.email,
       subject: `Re: ${message.subject}`,
       html: `

@@ -1,7 +1,7 @@
 // 🚨 This project contains licensed components. Unauthorized use outside this project is prohibited and may result in legal action.
 import { v } from "convex/values";
 import { mutation, query, QueryCtx } from "./_generated/server";
-import { api } from "./_generated/api";
+import { api, internal } from "./_generated/api";
 import { getCurrentUserOrThrow } from "./users";
 import {
   computeMdaSubmissionMatrix,
@@ -221,7 +221,7 @@ export const processMissingReportReminderBatch = mutation({
 
     for (const recipient of args.recipients) {
       try {
-        await ctx.scheduler.runAfter(0, api.email.sendEmail, {
+        await ctx.scheduler.runAfter(0, internal.email.sendEmail, {
           to: recipient.email,
           subject: `PEBEC Reminder: Missing Monthly Report for ${recipient.mdaName}`,
           html: buildMissingReportReminderEmail({

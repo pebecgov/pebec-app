@@ -12,9 +12,6 @@ import { Id } from "@/convex/_generated/dataModel";
 import { useEffect, useState } from "react";
 export default function UserOpenTickets() {
   const tickets = useQuery(api.tickets.getUserTickets);
-  const mdaUsers = useQuery(api.users.getUsersWithRole, {
-    role: "mda"
-  }) || [];
   const adminUsers = useQuery(api.users.getAdminsForEmailNotifications);
   const adminEmails = adminUsers?.map((admin) => admin.email).filter(Boolean) ?? [];
   const markAsRead = useMutation(api.notifications.markNotificationsAsRead);
@@ -96,7 +93,7 @@ export default function UserOpenTickets() {
         title: "Ticket Canceled",
         description: "Your ticket will be deleted in 24 hours."
       });
-      await sendEmails(ticket, "cancel", mdaUsers);
+      await sendEmails(ticket, "cancel");
     } catch (error) {
       console.error("Error canceling ticket:", error);
       toast({
@@ -121,7 +118,7 @@ export default function UserOpenTickets() {
         title: "Ticket Reopened",
         description: "Your ticket is now active again."
       });
-      await sendEmails(ticket, "reopen", mdaUsers);
+      await sendEmails(ticket, "reopen");
     } catch (error) {
       console.error("Error reopening ticket:", error);
       toast({
@@ -133,7 +130,7 @@ export default function UserOpenTickets() {
       setLoading(null);
     }
   };
-  async function sendEmails(ticket, action, mdaUsers) {
+  async function sendEmails(ticket, action) {
     const subject = action === "cancel" ? `Ticket #${ticket.ticketNumber} Canceled` : `Ticket #${ticket.ticketNumber} Reopened`;
     const message = action === "cancel" ? `<p>Your ticket <strong>#${ticket.ticketNumber}</strong> has been canceled.</p>` : `<p>Your ticket <strong>#${ticket.ticketNumber}</strong> has been reopened.</p>`;
     await sendEmail({
@@ -147,14 +144,14 @@ export default function UserOpenTickets() {
       html: `<p>A ticket (#${ticket.ticketNumber}) was ${action}.</p>`
     })));
     if (ticket.assignedMDA) {
-      const assignedMDAUser = mdaUsers.find(user => user.mdaId === ticket.assignedMDA);
-      if (!assignedMDAUser || !assignedMDAUser.email) {
-        console.error("🚨 No MDA user found with assigned MDA ID:", ticket.assignedMDA);
+      const assignedMda = mdas.find((mda) => mda._id === ticket.assignedMDA);
+      if (!assignedMda?.email) {
+        console.error("🚨 No MDA email for assigned MDA ID:", ticket.assignedMDA);
         return;
       }
-      console.log(`📧 Sending email to MDA: ${assignedMDAUser.email}`);
+      console.log(`📧 Sending email to MDA: ${assignedMda.email}`);
       await sendEmail({
-        to: assignedMDAUser.email,
+        to: assignedMda.email,
         subject,
         html: `<p>A ticket assigned to your MDA (#${ticket.ticketNumber}) was ${action}.</p>`
       });

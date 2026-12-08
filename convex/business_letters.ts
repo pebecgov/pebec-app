@@ -1,7 +1,7 @@
 import { mutation, query } from "./_generated/server";
 import { v } from "convex/values";
 import { getCurrentUserOrThrow, filterAdminsForNotifications } from "./users";
-import { api } from "./_generated/api";
+import { api, internal } from "./_generated/api";
 
 
 export const createBusinessLetter = mutation({
@@ -35,7 +35,7 @@ export const createBusinessLetter = mutation({
         createdAt: Date.now(),
         type: "business_letter"
       });
-      await ctx.scheduler.runAfter(1000, api.email.sendEmail, {
+      await ctx.scheduler.runAfter(1000, internal.email.sendEmail, {
         to: admin.email,
         subject: `New Business Letter: ${args.title}`,
         html: `<p>A new letter titled <b>${args.title}</b> was submitted by <b>${args.companyName}</b>.</p>`
@@ -105,7 +105,7 @@ export const assignLettersToStaff = mutation({
         createdAt: Date.now(),
         type: "business_letter_assignment"
       });
-      await ctx.scheduler.runAfter(0, api.email.sendEmail, {
+      await ctx.scheduler.runAfter(0, internal.email.sendEmail, {
         to: staff.email,
         subject: `New Business Letter(s) Assigned`,
         html: `
@@ -151,7 +151,7 @@ export const updateLetterStatus = mutation({
         createdAt: Date.now(),
         type: "business_letter_status"
       });
-      await ctx.scheduler.runAfter(0, api.email.sendEmail, {
+      await ctx.scheduler.runAfter(0, internal.email.sendEmail, {
         to: user.email,
         subject: `Letter Status Update - ${letter.title}`,
         html: `

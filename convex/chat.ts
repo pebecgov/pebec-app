@@ -1,7 +1,7 @@
 // 🚨 This project contains licensed components. Unauthorized use outside this project is prohibited and may result in legal action.
 import { v } from "convex/values";
 import { action, mutation, query } from "./_generated/server";
-import { api } from "./_generated/api";
+import { api, internal } from "./_generated/api";
 
 export const createConversation = mutation({
   args: {
@@ -115,7 +115,7 @@ export const sendMessage = mutation({
         });
 
         if (recipient?.email) {
-          await ctx.scheduler.runAfter(0, api.sendEmail.sendEmail, {
+          await ctx.scheduler.runAfter(0, internal.sendEmail.sendEmailInternal, {
             to: recipient.email,
             subject,
             html: `

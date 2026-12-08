@@ -4,7 +4,7 @@ import { v } from "convex/values";
 import { mutation, query } from "./_generated/server";
 import { api, internal } from "./_generated/api";
 import { buildLeaveAbsenceDescription } from "./plainText";
-import { getCurrentUserOrThrow } from "./users";
+import { getCurrentUserOrNull, getCurrentUserOrThrow } from "./users";
 import {
   ANNUAL_LEAVE_WORKING_DAYS,
   countWorkingDays,
@@ -153,7 +153,7 @@ async function scheduleLeaveStatusEmail(
       ? `Leave approved: ${leave.subject}`
       : `Leave not approved: ${leave.subject}`;
 
-  await ctx.scheduler.runAfter(0, api.sendEmail.sendEmail, {
+  await ctx.scheduler.runAfter(0, internal.sendEmail.sendEmailInternal, {
     to: applicant.email,
     subject: emailSubject,
     html: buildLeaveStatusEmailHtml({
@@ -315,8 +315,8 @@ export const getLeaveApproverDisplay = query({
 export const getPendingLeaveRequestCount = query({
   args: {},
   handler: async (ctx) => {
-    const user = await getCurrentUserOrThrow(ctx);
-    if (user.role !== "admin") {
+    const user = await getCurrentUserOrNull(ctx);
+    if (!user || user.role !== "admin") {
       return 0;
     }
     const rows = await ctx.db.query("leaveRequests").collect();

@@ -1,10 +1,9 @@
 // 🚨 This project contains licensed components. Unauthorized use outside this project is prohibited and may result in legal action.
 import { action, mutation, query } from "./_generated/server";
 import { v } from "convex/values";
-import { api } from "./_generated/api";
-import { getCurrentUserOrThrow } from "./users";
+import { internal } from "./_generated/api";
 
-// Send thank you email to a single UNGA participant
+// Send thank you email to a single UNGA participant (admin UI only).
 export const sendThankYouEmail = action({
   args: {
     to: v.string(),
@@ -12,6 +11,10 @@ export const sendThankYouEmail = action({
     googleDriveLink: v.optional(v.string()),
   },
   handler: async (ctx, { to, firstName, googleDriveLink }): Promise<{ success: boolean; error?: string }> => {
+    const identity = await ctx.auth.getUserIdentity();
+    if (!identity) {
+      throw new Error("Unauthorized");
+    }
     const emailTemplate = `
       <!DOCTYPE html>
       <html lang="en">
@@ -362,7 +365,7 @@ export const sendThankYouEmail = action({
     `;
 
     try {
-      await ctx.runAction(api.email.sendEmail, {
+      await ctx.runAction(internal.email.sendEmail, {
         to,
         subject: "Thank You for Joining Us at the PEBEC UNGA 80 Side Event",
         html: emailTemplate

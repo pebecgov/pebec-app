@@ -4,7 +4,9 @@
 import { useState } from "react";
 import { useQuery, useMutation } from "convex/react";
 import { api } from "@/convex/_generated/api";
-import { Id } from "@/convex/_generated/dataModel";
+import { Doc, Id } from "@/convex/_generated/dataModel";
+
+type ReportTemplateRole = Doc<"report_templates">["role"];
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from "@/components/ui/select";
@@ -23,7 +25,7 @@ import { formatRole } from "@/lib/formatters";
 interface ReportTemplate {
   id: Id<"report_templates">;
   title: string;
-  role: "admin" | "user" | "mda" | "staff" | "reform_champion" | "saber_agent" | "federal" | "deputies" | "magistrates" | "state_governor" | "president" | "vice_president";
+  role: ReportTemplateRole;
   createdBy: Id<"users">;
   description?: string;
   headers: {
@@ -34,7 +36,7 @@ interface ReportTemplate {
 }
 export default function ReportTemplatesList() {
   const [search, setSearch] = useState("");
-  const [selectedRole, setSelectedRole] = useState<"admin" | "mda" | "user" | "staff" | "reform_champion" | "federal" | "deputies" | "magistrates" | "state_governor" | "president" | "vice_president" | "all">("all");
+  const [selectedRole, setSelectedRole] = useState<ReportTemplateRole | "all">("all");
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [editingTemplate, setEditingTemplate] = useState<ReportTemplate | undefined>(undefined);
   const {

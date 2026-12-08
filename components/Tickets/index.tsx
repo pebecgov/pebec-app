@@ -16,14 +16,14 @@ import { useRouter } from "next/router";
 export default function TicketForm() {
   const createTicket = useMutation(api.tickets.createTicket);
   const [loading, setLoading] = useState(false);
-  const role = useUserRole();
+  const { role, isLoading: roleLoading } = useUserRole();
   const router = useRouter();
   useEffect(() => {
-    if (role && role !== "admin") {
+    if (!roleLoading && role !== "admin") {
       router.replace("/");
     }
-  }, [role, router]);
-  if (!role) return <p>Loading...</p>;
+  }, [role, roleLoading, router]);
+  if (roleLoading) return <p>Loading...</p>;
   const [form, setForm] = useState({
     title: "",
     description: "",

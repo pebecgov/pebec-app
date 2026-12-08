@@ -7,18 +7,30 @@ const auditActionValidator = v.union(
   v.literal("user.deleted"),
   v.literal("user.role_request_approved"),
   v.literal("user.role_request_rejected"),
+  v.literal("user.location_changed"),
   v.literal("task.completion_reviewed"),
   v.literal("leave.reviewed"),
   v.literal("leave.admin_recorded"),
   v.literal("bfa.mda_score_saved"),
-  v.literal("bfa.state_score_saved")
+  v.literal("bfa.state_score_saved"),
+  v.literal("location.created"),
+  v.literal("location.updated"),
+  v.literal("location.set_active"),
+  v.literal("field_monitor.entry_created"),
+  v.literal("field_monitor.feedback_escalated"),
+  v.literal("field_monitor.feedback_dismissed"),
+  v.literal("field_monitor.anomaly_flagged"),
+  v.literal("ticket.deleted"),
 );
 
 const auditCategoryValidator = v.union(
   v.literal("user"),
   v.literal("task"),
   v.literal("leave"),
-  v.literal("bfa")
+  v.literal("bfa"),
+  v.literal("location"),
+  v.literal("field_monitor"),
+  v.literal("ticket"),
 );
 
 const filterArgs = {
@@ -50,7 +62,7 @@ function matchesSearch(
     actorEmail?: string;
     targetLabel?: string;
   },
-  search: string
+  search: string,
 ) {
   const haystack = [log.summary, log.actorName, log.actorEmail, log.targetLabel]
     .filter(Boolean)
@@ -75,7 +87,7 @@ function matchesFilters(
     startMs?: number;
     endMs?: number;
     search?: string;
-  }
+  },
 ) {
   if (args.category && log.category !== args.category) return false;
   if (args.action && log.action !== args.action) return false;
@@ -93,7 +105,7 @@ async function fetchFilteredAuditLogs(
     startMs?: number;
     endMs?: number;
     search?: string;
-  }
+  },
 ) {
   const filterState = {
     category: args.category,
@@ -150,7 +162,7 @@ export const list = query({
     const page = Math.max(0, args.page);
     const pageSize = Math.min(
       Math.max(args.pageSize ?? DEFAULT_PAGE_SIZE, 1),
-      MAX_PAGE_SIZE
+      MAX_PAGE_SIZE,
     );
     const { startMs, endMs } = parseDateRange(args.startDate, args.endDate);
     const search = args.search?.trim().toLowerCase();

@@ -12,7 +12,10 @@ import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { toast } from "sonner";
-import { Id } from "@/convex/_generated/dataModel";
+import { Doc, Id } from "@/convex/_generated/dataModel";
+
+type ReportTemplateRole = Doc<"report_templates">["role"];
+
 export default function FillReportPage() {
   const {
     fillId
@@ -21,25 +24,14 @@ export default function FillReportPage() {
   const {
     user
   } = useUser();
-  const [template, setTemplate] = useState<null | {
-    _id: Id<"report_templates">;
-    title: string;
-    description?: string;
-    headers: {
-      name: string;
-      type: "text" | "number" | "textarea" | "dropdown" | "checkbox";
-      options?: string[];
-    }[];
-    role: "admin" | "user" | "mda" | "staff" | "sub_national" | "federal" | "deputies" | "magistrates" | "state_governor" | "president" | "vice_president";
-    createdBy: Id<"users">;
-  }>(null);
+  const [template, setTemplate] = useState<Doc<"report_templates"> | null>(null);
   const [formData, setFormData] = useState<string[][]>([]);
   const convexUser = useQuery(api.users.getUserByClerkId, user?.id ? {
     clerkUserId: user.id
   } : "skip");
   const convexUserId = convexUser?._id;
   const availableReports = useQuery(api.internal_reports.getAvailableReports, convexUser?.role ? {
-    role: convexUser.role as "admin" | "user" | "mda" | "staff" | "sub_national" | "federal" | "deputies" | "magistrates" | "state_governor" | "president" | "vice_president"
+    role: convexUser.role as ReportTemplateRole
   } : "skip") ?? [];
   useEffect(() => {
     if (fillId && availableReports.length > 0) {

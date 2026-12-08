@@ -29,7 +29,8 @@ export default defineSchema({
       v.literal("vice_president"),
       v.literal("world_bank"),
       v.literal("ngf"),
-      v.literal("dmo")
+      v.literal("dmo"),
+      v.literal("field_monitor")
     )),
     jobTitle: v.optional(v.string()),
     roleRequest: v.optional(v.object({
@@ -47,6 +48,7 @@ export default defineSchema({
     })),
     mdaId: v.optional(v.id("mdas")),
     mdaName: v.optional(v.string()),
+    locationId: v.optional(v.id("locations")),
     permissions: v.optional(v.array(v.string())),
     staffStream: v.optional(v.string()),
     ecConfirmed: v.optional(v.boolean()),
@@ -64,10 +66,18 @@ export default defineSchema({
     .index("byMdaId", ["mdaId"])
     .index("byState", ["state"])
     .index("byEmail", ["email"])
+    .index("byLocation", ["locationId"])
     .searchIndex("search_users", {
       searchField: "searchText",
       filterFields: ["role", "staffStream", "mdaName"],
     }),
+  locations: defineTable({
+    name: v.string(),
+    state: v.string(),
+    type: v.union(v.literal("airport"), v.literal("other")),
+    active: v.boolean(),
+    createdAt: v.number(),
+  }).index("byState", ["state"]),
   mdas: defineTable({
     name: v.string(),
     description: v.optional(v.string()),
@@ -310,9 +320,54 @@ export default defineSchema({
     explanation: v.optional(v.string()),
     nextSteps: v.optional(v.string()),
     processedAt: v.optional(v.number()),
-    source: v.optional(v.union(v.literal("web"), v.literal("whatsapp"))),
-    whatsappPhone: v.optional(v.string())
-  }).index("byUser", ["createdBy"]).index("byMDA", ["assignedMDA"]).index("byStatus", ["status"]).index("byTicketNumber", ["ticketNumber"]).index("byWhatsappPhone", ["whatsappPhone"]).index("byCreatedAt", ["createdAt"]),
+    source: v.optional(
+      v.union(
+        v.literal("web"),
+        v.literal("whatsapp"),
+        v.literal("field_monitor"),
+      ),
+    ),
+    whatsappPhone: v.optional(v.string()),
+    submittedByFieldMonitorId: v.optional(v.id("users")),
+    locationId: v.optional(v.id("locations")),
+    trackingToken: v.optional(v.string()),
+    clientId: v.optional(v.string()),
+    escalatedFromFeedbackId: v.optional(v.id("citizen_feedback")),
+  })
+    .index("byUser", ["createdBy"])
+    .index("byMDA", ["assignedMDA"])
+    .index("byStatus", ["status"])
+    .index("byTicketNumber", ["ticketNumber"])
+    .index("byWhatsappPhone", ["whatsappPhone"])
+    .index("byCreatedAt", ["createdAt"])
+    .index("byTrackingToken", ["trackingToken"])
+    .index("byClientId", ["clientId"])
+    .index("byFieldMonitor", ["submittedByFieldMonitorId"]),
+  citizen_feedback: defineTable({
+    type: v.union(v.literal("positive"), v.literal("negative")),
+    citizenName: v.string(),
+    citizenEmail: v.string(),
+    citizenPhone: v.string(),
+    consentGiven: v.boolean(),
+    mdaId: v.optional(v.id("mdas")),
+    description: v.string(),
+    attachments: v.array(v.id("_storage")),
+    locationId: v.id("locations"),
+    submittedByFieldMonitorId: v.id("users"),
+    clientId: v.string(),
+    status: v.union(
+      v.literal("new"),
+      v.literal("escalated"),
+      v.literal("dismissed"),
+    ),
+    escalatedTicketId: v.optional(v.id("tickets")),
+    createdAt: v.number(),
+  })
+    .index("byMonitor", ["submittedByFieldMonitorId"])
+    .index("byLocation", ["locationId"])
+    .index("byClientId", ["clientId"])
+    .index("byMda", ["mdaId"])
+    .index("byStatus", ["status"]),
   whatsapp_sessions: defineTable({
     phone: v.string(),
     step: v.union(
@@ -648,7 +703,8 @@ export default defineSchema({
       v.literal("vice_president"),
       v.literal("world_bank"),
       v.literal("ngf"),
-      v.literal("dmo")
+      v.literal("dmo"),
+      v.literal("field_monitor")
     ),
     createdBy: v.id("users"),
     headers: v.array(v.object({
@@ -675,7 +731,8 @@ export default defineSchema({
       v.literal("vice_president"),
       v.literal("world_bank"),
       v.literal("ngf"),
-      v.literal("dmo")
+      v.literal("dmo"),
+      v.literal("field_monitor")
     ),
     data: v.optional(v.array(v.array(v.string()))),
     submittedAt: v.number(),
@@ -859,7 +916,8 @@ export default defineSchema({
       v.literal("vice_president"),
       v.literal("world_bank"),
       v.literal("ngf"),
-      v.literal("dmo")
+      v.literal("dmo"),
+      v.literal("field_monitor")
     )),
     status: v.optional(v.union(v.literal("sent"), v.literal("acknowledged"), v.literal("in_progress"), v.literal("resolved"))),
     sentTo: v.optional(v.id("users")),
@@ -901,7 +959,8 @@ export default defineSchema({
       v.literal("state_governor"),
       v.literal("president"),
       v.literal("vice_president"),
-      v.literal("world_bank")
+      v.literal("world_bank"),
+      v.literal("field_monitor")
     )),
     materialUploadId: v.id("_storage"),
     thumbnailId: v.optional(v.id("_storage")),
@@ -1143,7 +1202,9 @@ export default defineSchema({
   email_verifications: defineTable({
     email: v.string(),
     code: v.string(),
-    createdAt: v.number()
+    createdAt: v.number(),
+    /** Failed verify attempts; code is deleted after VERIFICATION_MAX_ATTEMPTS. */
+    attempts: v.optional(v.number()),
   }).index("byEmail", ["email"]),
   dli: defineTable({
     number: v.number(),
@@ -1636,17 +1697,29 @@ export default defineSchema({
       v.literal("user.deleted"),
       v.literal("user.role_request_approved"),
       v.literal("user.role_request_rejected"),
+      v.literal("user.location_changed"),
       v.literal("task.completion_reviewed"),
       v.literal("leave.reviewed"),
       v.literal("leave.admin_recorded"),
       v.literal("bfa.mda_score_saved"),
-      v.literal("bfa.state_score_saved")
+      v.literal("bfa.state_score_saved"),
+      v.literal("location.created"),
+      v.literal("location.updated"),
+      v.literal("location.set_active"),
+      v.literal("field_monitor.entry_created"),
+      v.literal("field_monitor.feedback_escalated"),
+      v.literal("field_monitor.feedback_dismissed"),
+      v.literal("field_monitor.anomaly_flagged"),
+      v.literal("ticket.deleted")
     ),
     category: v.union(
       v.literal("user"),
       v.literal("task"),
       v.literal("leave"),
-      v.literal("bfa")
+      v.literal("bfa"),
+      v.literal("location"),
+      v.literal("field_monitor"),
+      v.literal("ticket")
     ),
     summary: v.string(),
     actorUserId: v.optional(v.id("users")),
@@ -1909,4 +1982,11 @@ export default defineSchema({
     updatedAt: v.number(),
     updatedBy: v.id("users"),
   }).index("by_event", ["eventId"]),
+
+  /** Per-token attempt counters for public tracking endpoints. */
+  tracking_rate_limits: defineTable({
+    key: v.string(),
+    windowStartedAt: v.number(),
+    count: v.number(),
+  }).index("byKey", ["key"]),
 });
