@@ -26,7 +26,8 @@ export default function TicketDetailsPage() {
         try {
           const urls = await Promise.all(ticket.supportingDocuments.map(async docId => {
             const url = await getFileUrl({
-              storageId: docId
+              storageId: docId,
+              ticketId: ticket._id,
             });
             return url ?? "";
           }));

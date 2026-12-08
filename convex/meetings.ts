@@ -1,8 +1,8 @@
 // 🚨 This project contains licensed components. Unauthorized use outside this project is prohibited and may result in legal action.
 import { v } from "convex/values";
 import { mutation, query } from "./_generated/server";
-import { getCurrentUserOrThrow } from "./users";
-import { api } from "./_generated/api";
+import { getCurrentUserOrThrow, requireUserDirectoryAccess } from "./users";
+import { api, internal } from "./_generated/api";
 import { Id } from "./_generated/dataModel";
 export const createMeeting = mutation({
   args: {
@@ -44,7 +44,7 @@ export const createMeeting = mutation({
       });
       const user = await ctx.db.get(attendee);
       if (user && user.email) {
-        await ctx.scheduler.runAfter(0, api.email.sendEmail, {
+        await ctx.scheduler.runAfter(0, internal.email.sendEmail, {
           to: user.email,
           subject: `Meeting Invitation: ${title}`,
           html: `
@@ -185,7 +185,7 @@ export const cancelMeeting = mutation({
       });
       const attendeeUser = await ctx.db.get(attendee);
       if (attendeeUser && attendeeUser.email) {
-        await ctx.scheduler.runAfter(0, api.email.sendEmail, {
+        await ctx.scheduler.runAfter(0, internal.email.sendEmail, {
           to: attendeeUser.email,
           subject: `Meeting Cancelled: ${meeting.title}`,
           html: `<p>${userName} has cancelled the meeting "${meeting.title}".</p>`
@@ -312,7 +312,7 @@ export const deleteMeeting = mutation({
       });
       const attendeeUser = await ctx.db.get(attendee);
       if (attendeeUser && attendeeUser.email) {
-        await ctx.scheduler.runAfter(0, api.email.sendEmail, {
+        await ctx.scheduler.runAfter(0, internal.email.sendEmail, {
           to: attendeeUser.email,
           subject: `Meeting Deleted: ${meeting.title}`,
           html: `<p>${userName} has deleted the meeting "${meeting.title}".</p>`
@@ -404,7 +404,7 @@ export const deactivateSlot = mutation({
     if (deactivate && slot.bookedBy) {
       const mda = await ctx.db.get(slot.bookedBy);
       if (mda?.email) {
-        await ctx.scheduler.runAfter(0, api.email.sendEmail, {
+        await ctx.scheduler.runAfter(0, internal.email.sendEmail, {
           to: mda.email,
           subject: "Booked Slot Deactivated",
           html: `<p>Your booked slot on ${slot.date} at ${slot.startTime} has been deactivated.</p>`
@@ -463,7 +463,7 @@ export const cancelSlot = mutation({
       bookedBy: undefined
     });
     if (mda?.email) {
-      await ctx.scheduler.runAfter(0, api.email.sendEmail, {
+      await ctx.scheduler.runAfter(0, internal.email.sendEmail, {
         to: mda.email,
         subject: "Slot Booking Cancelled",
         html: `<p>Your slot on ${slot.date} at ${slot.startTime} has been cancelled.</p>`
@@ -477,7 +477,7 @@ export const cancelSlot = mutation({
       });
     }
     for (const s of staffInStream) {
-      await ctx.scheduler.runAfter(0, api.email.sendEmail, {
+      await ctx.scheduler.runAfter(0, internal.email.sendEmail, {
         to: s.email,
         subject: "Slot Cancelled",
         html: `<p>The slot on ${slot.date} at ${slot.startTime} has been cancelled by the MDA.</p>`
@@ -544,7 +544,7 @@ export const bookSlot = mutation({
       createdAt: Date.now(),
       type: "meeting_booked"
     });
-    await ctx.scheduler.runAfter(0, api.email.sendEmail, {
+    await ctx.scheduler.runAfter(0, internal.email.sendEmail, {
       to: mda.email,
       subject: "✅ Slot Booked Successfully",
       html: `
@@ -559,7 +559,7 @@ export const bookSlot = mutation({
         <p>Please be on time and prepared.</p>
       `
     });
-    await ctx.scheduler.runAfter(0, api.email.sendEmail, {
+    await ctx.scheduler.runAfter(0, internal.email.sendEmail, {
       to: staffUser.email,
       subject: "📅 New Meeting Booked",
       html: `
@@ -704,7 +704,7 @@ export const createRoomBooking = mutation({
 
           // Send email if attendee has email
           if (attendee.email) {
-            await ctx.scheduler.runAfter(0, api.email.sendEmail, {
+            await ctx.scheduler.runAfter(0, internal.email.sendEmail, {
               to: attendee.email,
               subject: `Meeting Invitation: ${title || "Room Booking"}`,
               html: `
@@ -805,6 +805,7 @@ export const getUsersByIds = query({
     userIds: v.array(v.id("users"))
   },
   handler: async (ctx, { userIds }) => {
+    await requireUserDirectoryAccess(ctx);
     const users = await Promise.all(
       userIds.map(id => ctx.db.get(id))
     );

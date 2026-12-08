@@ -6,7 +6,7 @@ import {
   isAllowedReformChampionUpload,
   reformChampionUploadRejectedMessage,
 } from "../lib/reformChampionUpload";
-import { api } from "./_generated/api";
+import { api, internal } from "./_generated/api";
 import { Doc, Id } from "./_generated/dataModel";
 import {
   formatBfaReportName,
@@ -175,7 +175,7 @@ async function sendReformChampionReportAcknowledgement(
 
   const firstName = user.firstName?.trim() || "Reform Champion";
 
-  await ctx.scheduler.runAfter(0, api.email.sendEmail, {
+  await ctx.scheduler.runAfter(0, internal.email.sendEmail, {
     to: user.email,
     subject: `PEBEC Received Your Report: ${reportName}`,
     html: buildReformChampionReportAckEmail({
@@ -206,7 +206,8 @@ export const createReportTemplate = mutation({
       v.literal("vice_president"),
       v.literal("world_bank"),
       v.literal("ngf"),
-      v.literal("dmo")
+      v.literal("dmo"),
+      v.literal("field_monitor")
     ),
     createdBy: v.id("users"),
     headers: v.array(v.object({
@@ -240,7 +241,8 @@ export const submitReport = mutation({
       v.literal("vice_president"),
       v.literal("world_bank"),
       v.literal("ngf"),
-      v.literal("dmo")
+      v.literal("dmo"),
+      v.literal("field_monitor")
     ),
     fileId: v.optional(v.id("_storage")),
     fileUrl: v.optional(v.string()),
@@ -361,7 +363,10 @@ export const getReportTemplates = query({
       v.literal("state_governor"),
       v.literal("president"),
       v.literal("vice_president"),
-      v.literal("world_bank")
+      v.literal("world_bank"),
+      v.literal("ngf"),
+      v.literal("dmo"),
+      v.literal("field_monitor")
     ))
   },
   handler: async (ctx, {
@@ -429,7 +434,8 @@ export const updateReportTemplate = mutation({
       v.literal("vice_president"),
       v.literal("world_bank"),
       v.literal("ngf"),
-      v.literal("dmo")
+      v.literal("dmo"),
+      v.literal("field_monitor")
     ),
     headers: v.array(v.object({
       name: v.string(),
@@ -486,7 +492,8 @@ export const submitInternalReport = mutation({
       v.literal("vice_president"),
       v.literal("world_bank"),
       v.literal("ngf"),
-      v.literal("dmo")
+      v.literal("dmo"),
+      v.literal("field_monitor")
     ),
     data: v.array(v.array(v.string())),
     reportName: v.optional(v.string())
@@ -535,7 +542,8 @@ export const saveDraftReport = mutation({
       v.literal("vice_president"),
       v.literal("world_bank"),
       v.literal("ngf"),
-      v.literal("dmo")
+      v.literal("dmo"),
+      v.literal("field_monitor")
     ),
     data: v.array(v.array(v.string())),
     draftId: v.optional(v.id("submitted_reports"))
@@ -735,7 +743,8 @@ export const getAvailableReports = query({
       v.literal("vice_president"),
       v.literal("world_bank"),
       v.literal("ngf"),
-      v.literal("dmo")
+      v.literal("dmo"),
+      v.literal("field_monitor")
     ),
     userId: v.optional(v.id("users"))
   },
@@ -772,6 +781,9 @@ export const getAvailableReportsforAdmin = query({
       v.literal("president"),
       v.literal("vice_president"),
       v.literal("world_bank"),
+      v.literal("ngf"),
+      v.literal("dmo"),
+      v.literal("field_monitor"),
       v.literal("all")
     ))
   },
@@ -921,7 +933,10 @@ export const submitLargeReport = mutation({
       v.literal("state_governor"),
       v.literal("president"),
       v.literal("vice_president"),
-      v.literal("world_bank")
+      v.literal("world_bank"),
+      v.literal("ngf"),
+      v.literal("dmo"),
+      v.literal("field_monitor")
     ),
     fileId: v.id("_storage"),
     fileName: v.string(),

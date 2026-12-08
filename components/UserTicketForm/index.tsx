@@ -37,7 +37,8 @@ export default function UserTicketForm({ guestMode = false }: { guestMode?: bool
   const adminEmails = adminUsers?.map((admin) => admin.email).filter(Boolean) ?? [];
   const [currentStep, setCurrentStep] = useState(1);
   const userData = !guestMode ? useQuery(api.users.getUserDetails) : null;
-  const getUsersWithRole = useQuery(api.users.getUsersWithRole, { role: "mda" }) || [];
+  const mdaNames =
+    useQuery(api.users.listMdaNamesForForms, {}) || ([] as string[]);
   const [verificationCodeSent, setVerificationCodeSent] = useState(false);
   const [phoneError, setPhoneError] = useState("");
   const codeInputsRef = useRef<(HTMLInputElement | null)[]>([null, null, null, null, null, null]);
@@ -238,8 +239,10 @@ export default function UserTicketForm({ guestMode = false }: { guestMode?: bool
         </div>
       </div>
       `;
-      const assignedMDAUser = getUsersWithRole.find(user => user.mdaName === form.assignedMDA);
-      const mdaEmail = assignedMDAUser?.email ?? null;
+      const assignedMdaRecord = existingMDAs.find(
+        (mda) => mda.name === form.assignedMDA,
+      );
+      const mdaEmail = assignedMdaRecord?.email ?? null;
       const mdaEmailTemplate = `
       <div style="font-family: Arial, sans-serif; max-width: 600px; margin: auto; padding: 20px; border: 1px solid #ddd; border-radius: 8px;">
         <div style="background-color: #007bff; padding: 15px; text-align: center; color: white; font-size: 20px; border-radius: 8px 8px 0 0;">
@@ -603,7 +606,7 @@ export default function UserTicketForm({ guestMode = false }: { guestMode?: bool
                     <SelectValue>{form.assignedMDA || "Select MDA"}</SelectValue>
                   </SelectTrigger>
                   <SelectContent>
-                    {Array.from(new Set((getUsersWithRole ?? []).map(mdaUser => mdaUser.mdaName).filter((name): name is string => !!name?.trim()))).map((mdaName, index) => (
+                    {mdaNames.map((mdaName, index) => (
                       <SelectItem key={index} value={mdaName}>{mdaName}</SelectItem>
                     ))}
                   </SelectContent>

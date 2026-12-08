@@ -38,3 +38,9 @@ yarn-error.log*
 
 # clerk configuration (can include secrets)
 /.clerk/
+
+# Serwist / Field Monitor service worker build output
+public/field_monitor/sw.js
+public/field_monitor/swe-worker*
+public/sw.js
+public/swe-worker*

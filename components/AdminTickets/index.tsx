@@ -69,6 +69,9 @@ export default function AdminTicketsPage() {
   const [mdaFilter, setMdaFilter] = useState<string>(() => {
     return searchParams.get('mda') || "";
   });
+  const [sourceFilter, setSourceFilter] = useState<string>(() => {
+    return searchParams.get("source") || "all";
+  });
   const [searchQuery, setSearchQuery] = useState(() => {
     return searchParams.get('search') || "";
   });
@@ -109,6 +112,7 @@ export default function AdminTicketsPage() {
   const [selectedMDA, setSelectedMDA] = useState<string | null>(null);
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const hasTicketAccess = (role: string | undefined) => role === "admin" || role === "staff" || role === "president" || role === "vice_president";
+  const isAdmin = role === "admin";
   const tickets = useQuery(api.tickets.getAllTickets, hasTicketAccess(role) ? {} : "skip");
   const updateTicketStatus = useAction(api.whatsapp.cloud.updateTicketStatusAndNotify);
   useEffect(() => {
@@ -141,10 +145,17 @@ export default function AdminTicketsPage() {
     const ticketDate = new Date(ticket.createdAt);
     const startDate = dateRange.start ? new Date(dateRange.start) : null;
     const endDate = dateRange.end ? new Date(dateRange.end) : null;
-    return (statusFilter === "all" || ticket.status === statusFilter) && (!mdaFilter || ticket.assignedMDAName === mdaFilter) && (!startDate || ticketDate >= startDate) && (!endDate || ticketDate <= endDate) && (ticket.title.toLowerCase().includes(searchQuery.toLowerCase()) || ticket.ticketNumber.toLowerCase().includes(searchQuery.toLowerCase()) || ticket.status.toLowerCase().includes(searchQuery.toLowerCase()));
+    const source = ticket.source || "web";
+    const matchesSource =
+      !isAdmin ||
+      sourceFilter === "all" ||
+      (sourceFilter === "field_monitor" && source === "field_monitor") ||
+      (sourceFilter === "whatsapp" && source === "whatsapp") ||
+      (sourceFilter === "web" && source === "web");
+    return (statusFilter === "all" || ticket.status === statusFilter) && (!mdaFilter || ticket.assignedMDAName === mdaFilter) && matchesSource && (!startDate || ticketDate >= startDate) && (!endDate || ticketDate <= endDate) && (ticket.title.toLowerCase().includes(searchQuery.toLowerCase()) || ticket.ticketNumber.toLowerCase().includes(searchQuery.toLowerCase()) || ticket.status.toLowerCase().includes(searchQuery.toLowerCase()) || (ticket.locationName || "").toLowerCase().includes(searchQuery.toLowerCase()));
   }) || [];
   const totalTicketCount = tickets?.length ?? 0;
-  const filtersApplied = statusFilter !== "all" || !!mdaFilter || !!searchQuery || !!dateRange.start || !!dateRange.end;
+  const filtersApplied = statusFilter !== "all" || !!mdaFilter || (isAdmin && sourceFilter !== "all") || !!searchQuery || !!dateRange.start || !!dateRange.end;
   const itemsPerPage = 20;
   const totalPages = Math.ceil(filteredTickets.length / itemsPerPage);
   const paginatedTickets = filteredTickets.slice((currentPage - 1) * itemsPerPage, currentPage * itemsPerPage);
@@ -200,6 +211,7 @@ export default function AdminTicketsPage() {
     page?: number;
     status?: string;
     mda?: string;
+    source?: string;
     search?: string;
     startDate?: string;
     endDate?: string;
@@ -227,6 +239,14 @@ export default function AdminTicketsPage() {
         params.delete('mda');
       } else {
         params.set('mda', newFilters.mda);
+      }
+    }
+
+    if (newFilters.source !== undefined) {
+      if (newFilters.source === "all") {
+        params.delete("source");
+      } else {
+        params.set("source", newFilters.source);
       }
     }
     
@@ -262,6 +282,7 @@ export default function AdminTicketsPage() {
     setSearchQuery("");
     setStatusFilter("all");
     setMdaFilter("");
+    setSourceFilter("all");
     setDateRange({
       start: "",
       end: ""
@@ -271,6 +292,7 @@ export default function AdminTicketsPage() {
       search: "",
       status: "all",
       mda: "",
+      source: "all",
       startDate: "",
       endDate: "",
       page: 1
@@ -335,6 +357,29 @@ export default function AdminTicketsPage() {
         </SelectContent>
       </Select>
     </div>
+
+    {/* Source filter — admin only (hidden from ReportGov / staff agents) */}
+    {isAdmin && (
+    <div className="w-full sm:w-44 h-12">
+      <Select
+        value={sourceFilter}
+        onValueChange={(value) => {
+          setSourceFilter(value);
+          updateURL({ source: value, page: 1 });
+        }}
+      >
+        <SelectTrigger className="w-full h-full bg-zinc-700 text-white border-zinc-600">
+          <SelectValue placeholder="Filter by Source" />
+        </SelectTrigger>
+        <SelectContent className="bg-zinc-800 text-white">
+          <SelectItem value="all">All sources</SelectItem>
+          <SelectItem value="field_monitor">Field Monitor</SelectItem>
+          <SelectItem value="web">Web</SelectItem>
+          <SelectItem value="whatsapp">WhatsApp</SelectItem>
+        </SelectContent>
+      </Select>
+    </div>
+    )}
 
     {/* Date Range Filter */}
     <div className="flex flex-col sm:flex-row gap-4">
@@ -431,6 +476,10 @@ export default function AdminTicketsPage() {
           <TableHead className="min-w-[150px]">Report Number</TableHead>
           <TableHead className="min-w-[150px]">Title</TableHead>
           <TableHead className="min-w-[150px]">MDA</TableHead>
+          <TableHead className="min-w-[120px]">Location</TableHead>
+          {isAdmin && (
+            <TableHead className="min-w-[120px]">Source</TableHead>
+          )}
           <TableHead className="min-w-[150px]">Assign</TableHead>
           <TableHead className="min-w-[150px]">Status</TableHead>
           <TableHead className="min-w-[150px]">Submission Date</TableHead>
@@ -459,6 +508,30 @@ export default function AdminTicketsPage() {
             <TableCell className="whitespace-normal break-words max-w-[250px] text-sm">
               {ticket.assignedMDAName}
             </TableCell>
+
+            <TableCell className="text-sm">
+              {ticket.locationName ? (
+                <Badge variant="outline" className="font-normal">
+                  {ticket.locationName}
+                </Badge>
+              ) : (
+                <span className="text-gray-400">—</span>
+              )}
+            </TableCell>
+
+            {isAdmin && (
+            <TableCell className="text-sm">
+              {(ticket.source || "web") === "field_monitor" ? (
+                <Badge className="bg-emerald-100 text-emerald-800 hover:bg-emerald-100">
+                  Field Monitor
+                </Badge>
+              ) : (ticket.source || "web") === "whatsapp" ? (
+                <Badge variant="secondary">WhatsApp</Badge>
+              ) : (
+                <span className="text-gray-500">Web</span>
+              )}
+            </TableCell>
+            )}
 
             <TableCell>
               <Dialog>

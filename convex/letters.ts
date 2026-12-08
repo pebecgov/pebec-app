@@ -2,7 +2,7 @@
 import { mutation, query } from "./_generated/server";
 import { v } from "convex/values";
 import { getCurrentUserOrThrow } from "./users";
-import { api } from "./_generated/api";
+import { api, internal } from "./_generated/api";
 export const submitLetter = mutation({
   args: {
     letterName: v.string(),
@@ -67,7 +67,7 @@ export const submitLetter = mutation({
     if (args.sentTo) {
       const recipient = await ctx.db.get(args.sentTo);
       if (recipient && recipient.email) {
-        await ctx.scheduler.runAfter(0, api.email.sendEmail, {
+        await ctx.scheduler.runAfter(0, internal.email.sendEmail, {
           to: recipient.email,
           subject: "📥 New Letter Sent to You",
           html: `
@@ -145,7 +145,8 @@ export const getAllSubmittedLetters = query({
       v.literal("vice_president"),
       v.literal("world_bank"),
       v.literal("ngf"),
-      v.literal("dmo")
+      v.literal("dmo"),
+      v.literal("field_monitor")
     )),
     mdaName: v.optional(v.string()),
     staffStream: v.optional(v.string()),

@@ -7,16 +7,32 @@ export const AUDIT_ACTIONS = [
   "user.deleted",
   "user.role_request_approved",
   "user.role_request_rejected",
+  "user.location_changed",
   "task.completion_reviewed",
   "leave.reviewed",
   "leave.admin_recorded",
   "bfa.mda_score_saved",
   "bfa.state_score_saved",
+  "location.created",
+  "location.updated",
+  "location.set_active",
+  "field_monitor.entry_created",
+  "field_monitor.feedback_escalated",
+  "field_monitor.feedback_dismissed",
+  "field_monitor.anomaly_flagged",
+  "ticket.deleted",
 ] as const;
 
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];
 
-export type AuditCategory = "user" | "task" | "leave" | "bfa";
+export type AuditCategory =
+  | "user"
+  | "task"
+  | "leave"
+  | "bfa"
+  | "location"
+  | "field_monitor"
+  | "ticket";
 
 type Actor = {
   _id?: Id<"users">;

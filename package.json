@@ -6,7 +6,8 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "next lint"
+    "lint": "next lint",
+    "test": "vitest run"
   },
   "dependencies": {
     "@clerk/backend": "^1.25.2",
@@ -50,6 +51,7 @@
     "@radix-ui/react-toast": "^1.2.6",
     "@radix-ui/react-tooltip": "^1.1.8",
     "@react-jvectormap/world": "^1.1.2",
+    "@serwist/next": "^9.6.0",
     "@tiptap/extension-color": "^2.11.5",
     "@tiptap/extension-image": "^2.11.5",
     "@tiptap/extension-link": "^2.11.5",
@@ -78,6 +80,7 @@
     "heroicons": "^2.2.0",
     "html-to-image": "^1.11.13",
     "html2canvas": "^1.4.1",
+    "idb": "^8.0.4",
     "jspdf": "^3.0.3",
     "jspdf-autotable": "^3.8.4",
     "lottie-react": "^2.4.1",
@@ -135,6 +138,7 @@
     "@babel/generator": "^7.27.1",
     "@babel/parser": "^7.27.2",
     "@babel/traverse": "^7.27.1",
+    "@edge-runtime/vm": "^5.0.0",
     "@tailwindcss/typography": "^0.5.16",
     "@types/bcrypt": "^5.0.1",
     "@types/crypto-js": "^4.2.2",
@@ -144,14 +148,18 @@
     "@types/react-dom": "19.0.3",
     "@types/swiper": "^5.4.3",
     "autoprefixer": "^10.4.16",
+    "convex-test": "0.0.41",
     "eslint": "8.41.0",
     "eslint-config-next": "15.1.6",
     "postcss": "^8.4.31",
     "prettier": "^3.0.3",
     "prettier-plugin-tailwindcss": "^0.5.6",
+    "serwist": "^9.6.0",
     "tailwindcss": "^3.3.5",
     "ts-node": "^10.9.2",
-    "typescript": "^5.8.3"
+    "typescript": "^5.8.3",
+    "vite": "^6.4.0",
+    "vitest": "^5.1.2"
   },
   "packageManager": "yarn@1.22.22+sha512.a6b2f7906b721bba3d67d4aff083df04dad64c399707841b7acf00f6b133b7ac24255f2652fa22ae3534329dc6180534e98d17432037ff6fd140556e2bb3137e"
 }

@@ -1,7 +1,7 @@
 // 🚨 This project contains licensed components. Unauthorized use outside this project is prohibited and may result in legal action.
 import { mutation, query } from "./_generated/server";
 import { v } from "convex/values";
-import { api } from "./_generated/api";
+import { api, internal } from "./_generated/api";
 import { getCurrentUserOrThrow } from "./users";
 export const subscribeToNewsletter = mutation({
   args: {
@@ -80,7 +80,7 @@ export const subscribeToNewsletter = mutation({
         </div>
       </div>
     `;
-    await ctx.scheduler.runAfter(0, api.email.sendEmail, {
+    await ctx.scheduler.runAfter(0, internal.email.sendEmail, {
       to: email,
       subject: "Welcome to PEBEC Newsletter 🎉",
       html
@@ -221,7 +221,7 @@ export const processBatch = mutation({
     // Send emails to all subscribers in this batch
     for (const email of subscribers) {
       try {
-        await ctx.scheduler.runAfter(0, api.email.sendEmail, {
+        await ctx.scheduler.runAfter(0, internal.email.sendEmail, {
           to: email,
         subject,
         html: `

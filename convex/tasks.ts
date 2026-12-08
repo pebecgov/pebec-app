@@ -3,7 +3,7 @@
 
 import { mutation, query } from "./_generated/server";
 import { v } from "convex/values";
-import { api } from "./_generated/api";
+import { api, internal } from "./_generated/api";
 import { getCurrentUserOrThrow, getCurrentUser } from "./users";
 import { Id } from "./_generated/dataModel";
 import { AUTHORIZED_TASK_ADMIN_EMAILS, isAuthorizedTaskAdmin } from "../lib/authorizedTaskAdmins";
@@ -524,7 +524,8 @@ export const getUsersByRole = query({
             v.literal("vice_president"),
             v.literal("world_bank"),
             v.literal("ngf"),
-            v.literal("dmo")
+            v.literal("dmo"),
+      v.literal("field_monitor")
         )
     },
     handler: async (ctx, { role }) => {
@@ -657,7 +658,7 @@ async function insertTaskForAssignment(
 
         const assignedUser = await ctx.db.get(slot.assignedTo);
         if (assignedUser?.email) {
-            await ctx.scheduler.runAfter(0, api.sendEmail.sendEmail, {
+            await ctx.scheduler.runAfter(0, internal.sendEmail.sendEmailInternal, {
                 to: assignedUser.email,
                 subject: `The DG Has Assigned You a Task: ${common.title}`,
                 html: `
@@ -693,7 +694,7 @@ async function insertTaskForAssignment(
             });
 
             if (streamUser.email) {
-                await ctx.scheduler.runAfter(0, api.sendEmail.sendEmail, {
+                await ctx.scheduler.runAfter(0, internal.sendEmail.sendEmailInternal, {
                     to: streamUser.email,
                     subject: `New Task for ${slot.assignedStream} Stream: ${common.title}`,
                     html: `
@@ -853,7 +854,7 @@ export const createTasks = mutation({
 
             const assignee = await ctx.db.get(uid);
             if (assignee?.email) {
-                await ctx.scheduler.runAfter(0, api.sendEmail.sendEmail, {
+                await ctx.scheduler.runAfter(0, internal.sendEmail.sendEmailInternal, {
                     to: assignee.email,
                     subject: `The DG Has Assigned You a Shared Task: ${args.title}`,
                     html: `
@@ -1028,7 +1029,7 @@ export const updateTaskAssignees = mutation({
 
             const assignee = await ctx.db.get(uid);
             if (assignee?.email) {
-                await ctx.scheduler.runAfter(0, api.sendEmail.sendEmail, {
+                await ctx.scheduler.runAfter(0, internal.sendEmail.sendEmailInternal, {
                     to: assignee.email,
                     subject: `Task Assignment Updated: ${task.title}`,
                     html: `
@@ -1204,7 +1205,7 @@ export const requestTaskCompletion = mutation({
                 });
             }
 
-            await ctx.scheduler.runAfter(0, api.sendEmail.sendEmail, {
+            await ctx.scheduler.runAfter(0, internal.sendEmail.sendEmailInternal, {
                 to: adminEmail,
                 subject: task.completionRequestStatus === "rejected" ? `Task Resubmitted: ${task.title}` : `Task Completion Request: ${task.title}`,
                 html: `
@@ -1628,7 +1629,7 @@ export const confirmTaskCompletion = mutation({
 
             // Send email to staff member
             if (staff?.email) {
-                await ctx.scheduler.runAfter(0, api.sendEmail.sendEmail, {
+                await ctx.scheduler.runAfter(0, internal.sendEmail.sendEmailInternal, {
                     to: staff.email,
                     subject: approved ? `Task Approved: ${task.title}` : `Task Rejected: ${task.title}`,
                     html: `
@@ -1800,7 +1801,7 @@ export const submitReceptionDocument = mutation({
                 });
             }
 
-            await ctx.scheduler.runAfter(0, api.sendEmail.sendEmail, {
+            await ctx.scheduler.runAfter(0, internal.sendEmail.sendEmailInternal, {
                 to: adminEmail,
                 subject: `New scanned letter: ${fileName}`,
                 html: `

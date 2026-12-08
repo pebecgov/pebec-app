@@ -45,16 +45,20 @@ export default function RootLayout({
     pathname.startsWith("/saber_agent") ||
     pathname.startsWith("/world_bank") ||
     pathname.startsWith("/dmo") ||
+    pathname.startsWith("/field_monitor") ||
+    pathname.startsWith("/track") ||
     pathname.startsWith("/attend") ||
     pathname.startsWith("/event");
   useEffect(() => {
     const timer = setTimeout(() => setIsLoading(false), 1500);
     return () => clearTimeout(timer);
   }, []);
+  const isTrackPath = pathname.startsWith("/track");
+
   return <ClerkProvider>
     
       <ConvexProviderWithClerk client={convex} useAuth={useAuth}>
-        <ActivityTracker />
+        {!isTrackPath && <ActivityTracker />}
         <html lang="en" suppressHydrationWarning>
           <body className={`dark:bg-white ${inter.className}`} suppressHydrationWarning>
             <ThemeProvider enableSystem={false} attribute="class" defaultTheme="light">
@@ -80,7 +84,7 @@ export default function RootLayout({
                   {}
                 </>}
             </ThemeProvider>
-            <Analytics />
+            {!isTrackPath && <Analytics />}
           </body>
         </html>
       </ConvexProviderWithClerk>

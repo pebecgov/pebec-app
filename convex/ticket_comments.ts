@@ -4,7 +4,12 @@ import type { MutationCtx } from "./_generated/server";
 import { v } from "convex/values";
 import { getCurrentUserOrThrow, filterAdminsForNotifications } from "./users";
 import { Id } from "./_generated/dataModel";
-import { api } from "./_generated/api";
+import { api, internal } from "./_generated/api";
+import { assertCanAccessTicket } from "./lib/ticketAccess";
+import { assertValidUploadedFiles } from "./lib/uploadValidation";
+import { assertValidCommentContent } from "./lib/commentSanitize";
+import { trackingUrlForToken } from "./lib/siteUrl";
+
 export const addTicketComment = mutation({
   args: {
     ticketId: v.id("tickets"),
@@ -22,13 +27,15 @@ export const addTicketComment = mutation({
     fileIds,
     notifyWhatsApp,
   }) => {
-    const user = await getCurrentUserOrThrow(ctx);
     const ticket = await ctx.db.get(ticketId);
     if (!ticket) throw new Error("Ticket not found");
+    const user = await assertCanAccessTicket(ctx, ticket);
+    const safeContent = assertValidCommentContent(content);
+    await assertValidUploadedFiles(ctx, fileIds);
     const wantsWhatsApp = Boolean(notifyWhatsApp);
     await ctx.db.insert("ticket_comments", {
       ticketId,
-      content,
+      content: safeContent,
       authorId: user._id,
       clerkUserId: user.clerkUserId,
       authorName: user.firstName || "Unknown",
@@ -71,20 +78,23 @@ export const addTicketComment = mutation({
       }
       for (const mdaUser of mdaUsers) {
         if (mdaUser.email) {
-          await ctx.scheduler.runAfter(0, api.sendEmail.sendEmail, {
+          await ctx.scheduler.runAfter(0, internal.sendEmail.sendEmailInternal, {
             to: mdaUser.email,
             subject: `New comment on ticket #${ticket.ticketNumber}`,
-            html: `<p>A new comment has been added to ticket #${ticket.ticketNumber}.</p><p><strong>Comment:</strong> ${content}</p>`
+            html: `<p>A new comment has been added to ticket #${ticket.ticketNumber}.</p><p><strong>Comment:</strong> ${safeContent}</p>`
           });
         }
       }
     }
     const ticketCreator = await ctx.db.get(ticket.createdBy);
     if (ticketCreator?.email) {
-      await ctx.scheduler.runAfter(0, api.sendEmail.sendEmail, {
+      const trackingNote = ticket.trackingToken
+        ? `<p>Track and reply without logging in: <a href="${trackingUrlForToken(ticket.trackingToken)}">Open tracking link</a></p>`
+        : "";
+      await ctx.scheduler.runAfter(0, internal.sendEmail.sendEmailInternal, {
         to: ticketCreator.email,
         subject: `New comment on your ticket #${ticket.ticketNumber}`,
-        html: `<p>Dear ${ticketCreator.firstName || "User"},</p><p>A new comment has been added to your ticket <strong>#${ticket.ticketNumber}</strong>.</p><p><strong>Comment:</strong> ${content}</p>`
+        html: `<p>Dear ${ticketCreator.firstName || "User"},</p><p>A new comment has been added to your ticket <strong>#${ticket.ticketNumber}</strong>.</p><p><strong>Comment:</strong> ${safeContent}</p>${trackingNote}`
       });
     }
     // WhatsApp push only when staff opts in ("needs info" / notify citizen).
@@ -104,6 +114,9 @@ export const getTicketComments = query({
   handler: async (ctx, {
     ticketId
   }) => {
+    const ticket = await ctx.db.get(ticketId);
+    if (!ticket) throw new Error("Ticket not found");
+    await assertCanAccessTicket(ctx, ticket);
     const comments = await ctx.db.query("ticket_comments").withIndex("byTicket", q => q.eq("ticketId", ticketId)).order("desc").collect();
     return Promise.all(comments.map(async comment => {
       const author = comment.authorId ? await ctx.db.get(comment.authorId) : null;
@@ -123,6 +136,16 @@ export const deleteTicketComment = mutation({
   handler: async (ctx, {
     commentId
   }) => {
+    const user = await getCurrentUserOrThrow(ctx);
+    const comment = await ctx.db.get(commentId);
+    if (!comment) {
+      throw new Error("Comment not found.");
+    }
+    const isAuthor = comment.authorId === user._id;
+    const isAdmin = user.role === "admin";
+    if (!isAuthor && !isAdmin) {
+      throw new Error("Unauthorized: Only the comment author or an admin can delete this comment.");
+    }
     await ctx.db.delete(commentId);
   }
 });
@@ -140,8 +163,10 @@ export const editTicketComment = mutation({
     if (!comment) {
       throw new Error("Comment not found.");
     }
-    if (comment.authorId !== user._id) {
-      throw new Error("Unauthorized: You can only edit your own comments.");
+    const isAuthor = comment.authorId === user._id;
+    const isAdmin = user.role === "admin";
+    if (!isAuthor && !isAdmin) {
+      throw new Error("Unauthorized: Only the comment author or an admin can edit this comment.");
     }
     await ctx.db.patch(commentId, {
       content,
@@ -167,6 +192,8 @@ export async function saveWhatsAppCitizenComment(
   if (!ticket || ticket.whatsappPhone !== args.phone) {
     return null;
   }
+
+  await assertValidUploadedFiles(ctx, args.fileIds);
 
   const author = await ctx.db.get(ticket.createdBy);
   await ctx.db.insert("ticket_comments", {
@@ -215,7 +242,7 @@ export async function saveWhatsAppCitizenComment(
         createdAt: timestamp,
         type: "new_comment",
       });
-      await ctx.scheduler.runAfter(0, api.sendEmail.sendEmail, {
+      await ctx.scheduler.runAfter(0, internal.sendEmail.sendEmailInternal, {
         to: mdaUser.email,
         subject: `New comment on ticket #${ticket.ticketNumber}`,
         html: `<p>A new WhatsApp follow-up was added to ticket #${ticket.ticketNumber}.</p><p><strong>Comment:</strong> ${args.content}</p>`,

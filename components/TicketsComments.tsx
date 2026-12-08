@@ -126,7 +126,8 @@ export default function TicketComments({
         if (!comment.fileIds?.length) return;
         const urls = await Promise.all(comment.fileIds.map(async fileId => {
           const url = await getStorageUrl({
-            storageId: fileId
+            storageId: fileId,
+            ticketId: ticketId as Id<"tickets">,
           });
           return url || "";
         }));

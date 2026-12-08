@@ -108,11 +108,13 @@ export default function MessageBadge() {
 
   // Get current user from Convex
   const currentUser = useQuery(api.users.current);
+  const chatHiddenForRole =
+    currentUser?.role === "user" || currentUser?.role === "field_monitor";
 
   // Get messageable users with search support
   const messageableUsers = useQuery(
     api.messages.getMessageableUsers,
-    currentUser ? {
+    currentUser && !chatHiddenForRole ? {
       currentUserId: currentUser._id,
       searchQuery: searchQuery,
       roleFilter,
@@ -167,19 +169,21 @@ export default function MessageBadge() {
   // Get conversations for current user
   const conversations = useQuery(
     api.messages.getUserConversations,
-    currentUser ? { userId: currentUser._id } : "skip"
+    currentUser && !chatHiddenForRole ? { userId: currentUser._id } : "skip"
   );
 
   // Get messages for current conversation
   const messages = useQuery(
     api.messages.getConversationMessages,
-    currentConversationId ? { conversationId: currentConversationId } : "skip"
+    currentConversationId && !chatHiddenForRole
+      ? { conversationId: currentConversationId }
+      : "skip"
   );
 
   // Get unread message count
   const unreadCount = useQuery(
     api.messages.getUnreadMessageCount,
-    currentUser ? { userId: currentUser._id } : "skip"
+    currentUser && !chatHiddenForRole ? { userId: currentUser._id } : "skip"
   );
 
 
@@ -637,6 +641,10 @@ export default function MessageBadge() {
   };
 
   const pulseAnimation = unreadCount && unreadCount > 0 ? "animate-pulse" : "";
+
+  if (chatHiddenForRole) {
+    return null;
+  }
 
   return (
     <div className="relative">

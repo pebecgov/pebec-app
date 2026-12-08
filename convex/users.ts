@@ -20,6 +20,11 @@ import {
   userMatchesSearch,
   withSearchText,
 } from './lib/userSearch';
+import {
+  canActAsFieldMonitor,
+  FIELD_MONITOR_PERMISSION,
+  hasFieldMonitorPermission,
+} from '../lib/fieldMonitor/access';
 
 export { buildUserSearchText } from './lib/userSearch';
 
@@ -196,7 +201,9 @@ export const startUserSearchTextBackfill = mutation({
 export const getUsers = query({
   args: {},
   handler: async ctx => {
-    return await ctx.db.query('users').take(100);
+    await requireUserDirectoryAccess(ctx);
+    const users = await ctx.db.query('users').take(100);
+    return users.map(directoryUserProjection);
   }
 });
 
@@ -210,6 +217,7 @@ export const listUsers = query({
     search: v.optional(v.string()),
   },
   handler: async (ctx, { paginationOpts, role, staffStream, mdaName, search }) => {
+    await requireAdminOrStaff(ctx);
     const searchTerm = search?.trim();
 
     if (searchTerm) {
@@ -245,6 +253,7 @@ export const exportUsers = query({
     search: v.optional(v.string()),
   },
   handler: async (ctx, args) => {
+    await requireAdminOrStaff(ctx);
     return await collectExportUsers(ctx, args);
   },
 });
@@ -252,6 +261,7 @@ export const exportUsers = query({
 export const getRecentUsers = query({
   args: {},
   handler: async ctx => {
+    await requireAdminOrStaff(ctx);
     return await ctx.db.query('users').order('desc').take(5);
   }
 });
@@ -262,9 +272,12 @@ export const getUsersByIds = query({
   handler: async (ctx, {
     userIds
   }) => {
+    await requireUserDirectoryAccess(ctx);
     if (userIds.length === 0) return [];
     const users = await ctx.db.query("users").collect();
-    return users.filter(user => userIds.includes(user._id));
+    return users
+      .filter(user => userIds.includes(user._id))
+      .map(directoryUserProjection);
   }
 });
 export const current = query({
@@ -351,6 +364,58 @@ export async function getCurrentUserOrThrow(ctx: QueryCtx) {
   }
   return userRecord;
 }
+
+/** Admin user-management screens (list/export/debug). */
+export async function requireAdminOrStaff(ctx: QueryCtx | MutationCtx) {
+  const user = await getCurrentUserOrThrow(ctx as QueryCtx);
+  if (user.role !== "admin" && user.role !== "staff") {
+    throw new Error("Unauthorized: admin or staff required");
+  }
+  return user;
+}
+
+/**
+ * Letter / meeting recipient pickers — any portal role except plain citizens
+ * and field monitors (who must not browse the full user directory).
+ */
+export async function requireUserDirectoryAccess(ctx: QueryCtx | MutationCtx) {
+  const user = await getCurrentUserOrThrow(ctx as QueryCtx);
+  if (!user.role || user.role === "user" || user.role === "field_monitor") {
+    throw new Error("Unauthorized: user directory access denied");
+  }
+  return user;
+}
+
+function directoryUserProjection(user: {
+  _id: Id<"users">;
+  firstName?: string;
+  lastName?: string;
+  email: string;
+  role?: string;
+  imageUrl?: string;
+  mdaName?: string;
+  mdaId?: Id<"mdas">;
+  staffStream?: string;
+  jobTitle?: string;
+  phoneNumber?: string;
+  state?: string;
+}) {
+  return {
+    _id: user._id,
+    firstName: user.firstName,
+    lastName: user.lastName,
+    email: user.email,
+    role: user.role,
+    imageUrl: user.imageUrl,
+    mdaName: user.mdaName,
+    mdaId: user.mdaId,
+    staffStream: user.staffStream,
+    jobTitle: user.jobTitle,
+    phoneNumber: user.phoneNumber,
+    state: user.state,
+    fullName: `${user.firstName || ""} ${user.lastName || ""}`.trim(),
+  };
+}
 export async function getCurrentUser(ctx: QueryCtx) {
   const identity = await ctx.auth.getUserIdentity();
   if (identity === null) {
@@ -391,7 +456,8 @@ export const setUserRole = mutation({
       v.literal("vice_president"),
       v.literal("world_bank"),
       v.literal("ngf"),
-      v.literal("dmo")
+      v.literal("dmo"),
+      v.literal("field_monitor")
     )
   },
   handler: async (ctx, {
@@ -445,9 +511,15 @@ export const getUserById = query({
   handler: async (ctx, {
     clerkUserId
   }) => {
+    const viewer = await getCurrentUserOrThrow(ctx);
     const user = await ctx.db.query("users").withIndex("byClerkUserId", q => q.eq("clerkUserId", clerkUserId)).unique();
     if (!user) {
       throw new Error("User not found");
+    }
+    const isSelf = viewer.clerkUserId === clerkUserId;
+    const isAdminStaff = viewer.role === "admin" || viewer.role === "staff";
+    if (!isSelf && !isAdminStaff) {
+      throw new Error("Unauthorized");
     }
     return user;
   }
@@ -459,11 +531,18 @@ export const getUserByIds = query({
   handler: async (ctx, {
     id
   }) => {
+    const viewer = await getCurrentUserOrThrow(ctx);
     const user = await ctx.db.get(id);
     if (!user) throw new Error("User not found");
+    const isSelf = viewer._id === id;
+    const isAdminStaff = viewer.role === "admin" || viewer.role === "staff";
+    if (!isSelf && !isAdminStaff) {
+      throw new Error("Unauthorized");
+    }
     return user;
   }
 });
+/** Narrow profile for DLI / progress attribution (authenticated). */
 export const getUserByIdSafe = query({
   args: {
     id: v.id("users")
@@ -471,8 +550,18 @@ export const getUserByIdSafe = query({
   handler: async (ctx, {
     id
   }) => {
+    await getCurrentUserOrThrow(ctx);
     const user = await ctx.db.get(id);
-    return user;
+    if (!user) return null;
+    return {
+      _id: user._id,
+      firstName: user.firstName,
+      lastName: user.lastName,
+      email: user.email,
+      role: user.role,
+      imageUrl: user.imageUrl,
+      mdaName: user.mdaName,
+    };
   }
 });
 export const getCurrentUsers = query({
@@ -533,6 +622,7 @@ export const getTotalUsers = query({
 export const getAdmins = query({
   args: {},
   handler: async ctx => {
+    await requireAdminOrStaff(ctx);
     return await ctx.db.query("users").withIndex("byRole", q => q.eq("role", "admin")).collect();
   }
 });
@@ -541,11 +631,17 @@ export const getAdmins = query({
 export const getAdminsForEmailNotifications = query({
   args: {},
   handler: async ctx => {
+    await getCurrentUserOrThrow(ctx);
     const allAdmins = await ctx.db
       .query("users")
       .withIndex("byRole", (q) => q.eq("role", "admin"))
       .collect();
-    return filterAdminsForNotifications(allAdmins);
+    return filterAdminsForNotifications(allAdmins).map((admin) => ({
+      _id: admin._id,
+      email: admin.email,
+      firstName: admin.firstName,
+      lastName: admin.lastName,
+    }));
   },
 });
 export const updateUserProfile = mutation({
@@ -605,18 +701,35 @@ export const getUserProfile = query({
   handler: async (ctx, {
     clerkUserId
   }) => {
+    const viewer = await getCurrentUserOrThrow(ctx);
     const user = await ctx.db.query("users").withIndex("byClerkUserId", q => q.eq("clerkUserId", clerkUserId)).unique();
     if (!user) {
       throw new Error("User not found");
+    }
+    const isSelf = viewer.clerkUserId === clerkUserId;
+    const isAdminStaff = viewer.role === "admin" || viewer.role === "staff";
+    if (!isSelf && !isAdminStaff) {
+      throw new Error("Unauthorized");
     }
     return user;
   }
 });
 export const getMDAs = query({
   args: {},
-  handler: async ctx => {
-    return await ctx.db.query("mdas").collect();
-  }
+  handler: async (ctx) => {
+    const identity = await ctx.auth.getUserIdentity();
+    const viewer = identity
+      ? await userByClerkUserId(ctx, identity.subject)
+      : null;
+    const isAdminStaff =
+      viewer?.role === "admin" || viewer?.role === "staff";
+    const mdas = await ctx.db.query("mdas").collect();
+    // Unauthenticated / non-admin callers get agency metadata without user id lists.
+    if (!isAdminStaff) {
+      return mdas.map(({ assignedUsers: _assignedUsers, ...rest }) => rest);
+    }
+    return mdas;
+  },
 });
 export const assignUserToMDA = mutation({
   args: {
@@ -720,12 +833,28 @@ export const getUsersWithRole = query({
   handler: async (ctx, {
     role
   }) => {
+    await requireUserDirectoryAccess(ctx);
     let query = ctx.db.query("users");
     if (role) {
       query = query.filter(q => q.eq(q.field("role"), role));
     }
-    return await query.collect();
+    const users = await query.collect();
+    return users.map(directoryUserProjection);
   }
+});
+
+/**
+ * MDA name list for ticket / Field Monitor forms.
+ * Public-safe: agency names only (no user PII). Guest ReportGov needs this.
+ */
+export const listMdaNamesForForms = query({
+  args: {},
+  handler: async (ctx) => {
+    const mdas = await ctx.db.query("mdas").collect();
+    return Array.from(
+      new Set(mdas.map((m) => m.name.trim()).filter(Boolean)),
+    ).sort((a, b) => a.localeCompare(b));
+  },
 });
 export const updateUserInConvex = mutation({
   args: {
@@ -745,7 +874,8 @@ export const updateUserInConvex = mutation({
       v.literal("vice_president"),
       v.literal("world_bank"),
       v.literal("ngf"),
-      v.literal("dmo")
+      v.literal("dmo"),
+      v.literal("field_monitor")
     ),
     mdaId: v.optional(v.id("mdas")),
     mdaName: v.optional(v.string()),
@@ -799,18 +929,21 @@ export const updateUserRoleInConvex = mutation({
       v.literal("vice_president"),
       v.literal("world_bank"),
       v.literal("ngf"),
-      v.literal("dmo")
+      v.literal("dmo"),
+      v.literal("field_monitor")
     ),
     staffStream: v.optional(v.string()),
     state: v.optional(v.string()),
-    permissions: v.optional(v.array(v.string()))
+    permissions: v.optional(v.array(v.string())),
+    locationId: v.optional(v.id("locations")),
   },
   handler: async (ctx, {
     clerkUserId,
     role,
     staffStream,
     state,
-    permissions
+    permissions,
+    locationId,
   }) => {
     const actor = await getCurrentUserOrThrow(ctx);
     if (actor.role !== "admin") {
@@ -824,6 +957,7 @@ export const updateUserRoleInConvex = mutation({
       role: user.role,
       staffStream: user.staffStream,
       state: user.state,
+      locationId: user.locationId,
     };
     const targetName = auditDisplayName(user);
 
@@ -869,12 +1003,46 @@ export const updateUserRoleInConvex = mutation({
     } else {
       patchData.state = undefined;
     }
+
+    const previousLocationId = user.locationId;
+    const staffHasFieldMonitor =
+      role === "staff" && hasFieldMonitorPermission(permissions);
+    const requiresMonitorLocation =
+      role === "field_monitor" || staffHasFieldMonitor;
+
+    if (requiresMonitorLocation) {
+      if (!locationId) {
+        throw new Error(
+          role === "field_monitor"
+            ? "locationId is required when role is field_monitor"
+            : "locationId is required when staff is granted Field Monitor access",
+        );
+      }
+      const location = await ctx.db.get(locationId);
+      if (!location) {
+        throw new Error("Location not found");
+      }
+      if (!location.active) {
+        throw new Error("Cannot assign an inactive location");
+      }
+      patchData.locationId = locationId;
+    } else {
+      // Drop location when role no longer includes Field Monitor capture.
+      patchData.locationId = undefined;
+      if (role === "staff" && Array.isArray(patchData.permissions)) {
+        patchData.permissions = patchData.permissions.filter(
+          (p: string) => p !== FIELD_MONITOR_PERMISSION,
+        );
+      }
+    }
+
     await ctx.db.patch(user._id, patchData);
 
     const after = {
       role,
       staffStream: patchData.staffStream,
       state: patchData.state,
+      locationId: patchData.locationId,
     };
 
     await logAuditEvent(ctx, {
@@ -889,7 +1057,108 @@ export const updateUserRoleInConvex = mutation({
       },
       metadata: { before, after },
     });
+
+    const nextLocationId = patchData.locationId as Id<"locations"> | undefined;
+    if (previousLocationId !== nextLocationId) {
+      await logAuditEvent(ctx, {
+        action: "user.location_changed",
+        category: "user",
+        summary: `Changed ${targetName}'s location assignment`,
+        actor,
+        target: {
+          type: "user",
+          id: user._id,
+          label: targetName,
+        },
+        metadata: {
+          beforeLocationId: previousLocationId ?? null,
+          afterLocationId: nextLocationId ?? null,
+          role,
+        },
+      });
+    }
   }
+});
+
+/**
+ * Current user may capture as Field Monitor when:
+ * - role is field_monitor with a location, or
+ * - role is staff with `/field_monitor` permission and a location.
+ * Admins manage assignments only — they do not capture.
+ */
+export async function requireFieldMonitor(ctx: QueryCtx | MutationCtx) {
+  const user = await getCurrentUserOrThrow(ctx as QueryCtx);
+  if (!canActAsFieldMonitor(user)) {
+    throw new Error(
+      "Unauthorized: Field Monitor access requires an assigned location (and for staff, the Field Monitor permission)",
+    );
+  }
+  return user;
+}
+
+/**
+ * Admin-only: assign (or change) a Field Monitor location for staff or
+ * dedicated field_monitor users. Does not grant capture to admins.
+ */
+export const assignFieldMonitorLocation = mutation({
+  args: {
+    locationId: v.id("locations"),
+    clerkUserId: v.string(),
+  },
+  handler: async (ctx, { locationId, clerkUserId }) => {
+    const actor = await getCurrentUserOrThrow(ctx);
+    if (actor.role !== "admin") {
+      throw new Error("Unauthorized: Only admins can assign Field Monitor locations");
+    }
+
+    const location = await ctx.db.get(locationId);
+    if (!location) throw new Error("Location not found");
+    if (!location.active) throw new Error("Cannot assign an inactive location");
+
+    const target = await ctx.db
+      .query("users")
+      .withIndex("byClerkUserId", (q) => q.eq("clerkUserId", clerkUserId))
+      .unique();
+    if (!target) throw new Error("User not found");
+
+    if (target.role !== "staff" && target.role !== "field_monitor") {
+      throw new Error(
+        "Location can only be assigned to Staff or Field Monitor accounts",
+      );
+    }
+
+    const previousLocationId = target.locationId;
+    const patchData: Record<string, unknown> = { locationId };
+    if (target.role === "staff") {
+      const nextPermissions = [
+        ...new Set([...(target.permissions ?? []), FIELD_MONITOR_PERMISSION]),
+      ];
+      patchData.permissions = nextPermissions;
+    }
+
+    await ctx.db.patch(target._id, patchData);
+
+    const targetName = auditDisplayName(target);
+    await logAuditEvent(ctx, {
+      action: "user.location_changed",
+      category: "user",
+      summary: `Assigned Field Monitor location to ${targetName}`,
+      actor,
+      target: {
+        type: "user",
+        id: target._id,
+        label: targetName,
+      },
+      metadata: {
+        beforeLocationId: previousLocationId ?? null,
+        afterLocationId: locationId,
+        role: target.role,
+        grantedFieldMonitorPermission: target.role === "staff",
+      },
+    });
+
+    return { ok: true as const, locationId };
+  },
 });
 export const getTotalMDAs = query({
   args: {},
@@ -1001,6 +1270,7 @@ export function getExternalCcForSaberReminders(): { email: string }[] {
 }
 
 export const getAdminEmails = mutation(async ctx => {
+  await requireAdminOrStaff(ctx);
   const users = await ctx.db.query("users").collect();
   const admins = users.filter(
     (u) => u.role === "admin" && u.email && !isEmailNotificationBlacklisted(u.email)
@@ -1063,6 +1333,7 @@ export const getAllUsers = query({
     role: v.optional(v.string()),
   },
   handler: async (ctx, { limit, role }) => {
+    await requireUserDirectoryAccess(ctx);
     const cappedLimit = Math.min(Math.max(limit ?? 8000, 1), 8191);
     const users = role
       ? await ctx.db
@@ -1070,15 +1341,19 @@ export const getAllUsers = query({
           .withIndex("byRole", (q) => q.eq("role", role))
           .take(cappedLimit)
       : await ctx.db.query("users").take(cappedLimit);
-    return users.map((user) => ({
-      ...user,
-      fullName: `${user.firstName || ""} ${user.lastName || ""}`.trim(),
-    }));
+    return users.map(directoryUserProjection);
   },
 });
 export const getAllAdminsAndStaff = query({
   handler: async ctx => {
-    return await ctx.db.query("users").filter(q => q.or(q.eq(q.field("role"), "admin"), q.eq(q.field("role"), "staff"))).collect();
+    await requireUserDirectoryAccess(ctx);
+    const users = await ctx.db
+      .query("users")
+      .filter((q) =>
+        q.or(q.eq(q.field("role"), "admin"), q.eq(q.field("role"), "staff")),
+      )
+      .collect();
+    return users.map(directoryUserProjection);
   }
 });
 export const isAdmin = (user: {
@@ -1147,13 +1422,13 @@ export const requestInternalRole = mutation({
         type: "role_request"
       });
     }
-    await ctx.scheduler.runAfter(0, api.email.sendEmail, {
+    await ctx.scheduler.runAfter(0, internal.email.sendEmail, {
       to: user.email,
       subject: "Internal Role Access Request Submitted",
       html: `<p>Dear ${args.firstName},</p><p>Your request for internal access has been submitted successfully. An admin will review and approve your request shortly.</p>`
     });
     for (const admin of admins) {
-      await ctx.scheduler.runAfter(0, api.email.sendEmail, {
+      await ctx.scheduler.runAfter(0, internal.email.sendEmail, {
         to: admin.email,
         subject: `New Internal Role Request from ${args.firstName} ${args.lastName}`,
         html: `<p>User <strong>${args.firstName} ${args.lastName}</strong> has requested internal access.</p>
@@ -1231,7 +1506,7 @@ export const approveRoleRequest = mutation({
       roleRequest: undefined,
       roleApprovalHistory: [...existingHistory, approvalEntry],
     });
-    await ctx.scheduler.runAfter(0, api.email.sendEmail, {
+    await ctx.scheduler.runAfter(0, internal.email.sendEmail, {
       to: user.email,
       subject: "Your Internal Access Request Has Been Approved",
       html: `<p>Dear ${user.roleRequest.firstName},</p>
@@ -1342,6 +1617,13 @@ export const debugUserPermissions = query({
     clerkUserId: v.string()
   },
   handler: async (ctx, { clerkUserId }) => {
+    const viewer = await getCurrentUserOrThrow(ctx);
+    const isSelf = viewer.clerkUserId === clerkUserId;
+    const isAdminStaff = viewer.role === "admin" || viewer.role === "staff";
+    if (!isSelf && !isAdminStaff) {
+      throw new Error("Unauthorized");
+    }
+
     const user = await ctx.db.query("users")
       .withIndex("byClerkUserId", q => q.eq("clerkUserId", clerkUserId))
       .unique();

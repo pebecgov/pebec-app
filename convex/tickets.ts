@@ -9,7 +9,7 @@ import {
   filterAdminsForNotifications,
   isEmailNotificationBlacklisted,
 } from "./users";
-import { api } from "./_generated/api";
+import { api, internal } from "./_generated/api";
 import { Doc, Id } from "./_generated/dataModel";
 import {
   calculateBusinessHours,
@@ -18,6 +18,16 @@ import {
 } from "../lib/businessHours";
 import { withSearchText } from "./lib/userSearch";
 import { mdaNamesMatch, resolveMdaRecord } from "./lib/resolveMda";
+import { assertValidUploadedFiles, assertValidUploadedFile } from "./lib/uploadValidation";
+import {
+  assertAdminTicketOp,
+  assertCanAccessTicket,
+  canResolveArbitraryStorageUrl,
+  PRIVILEGED_TICKET_ROLES,
+  publicTicketContactMatches,
+} from "./lib/ticketAccess";
+import { trackingUrlForToken } from "./lib/siteUrl";
+import { logAuditEvent } from "./utils/auditLog";
 
 function generateTicketNumber() {
   return `TICKET-${Date.now()}-${Math.floor(Math.random() * 1000)}`;
@@ -37,7 +47,13 @@ export const createTicket = mutation({
     address: v.optional(v.string()),
     supportingDocuments: v.optional(v.array(v.id("_storage"))),
     businessName: v.optional(v.string()),
-    source: v.optional(v.union(v.literal("web"), v.literal("whatsapp"))),
+    source: v.optional(
+      v.union(
+        v.literal("web"),
+        v.literal("whatsapp"),
+        v.literal("field_monitor"),
+      ),
+    ),
     whatsappPhone: v.optional(v.string()),
   },
   handler: async (ctx, args) => {
@@ -46,8 +62,11 @@ export const createTicket = mutation({
 });
 
 export async function createTicketRecord(ctx, args) {
+    await assertValidUploadedFiles(ctx, args.supportingDocuments);
     const user = await getCurrentUserOrNull(ctx);
-    const mdaRecord = await resolveMdaRecord(ctx, args.assignedMDA);
+    const mdaRecord = args.assignedMDA
+      ? await resolveMdaRecord(ctx, args.assignedMDA)
+      : null;
     const assignedMDAId = mdaRecord ? mdaRecord._id : undefined;
     const now = new Date();
     const day = String(now.getDate()).padStart(2, "0");
@@ -69,7 +88,9 @@ export async function createTicketRecord(ctx, args) {
     const ticketSuffix = String(dailyCount).padStart(3, "0");
     const ticketNumber = `REP-${dateKey}-${ticketSuffix}`;
     let guestUserId: Id<"users"> | null = null;
-    if (!user) {
+    // Field Monitor / escalate paths pass createdByUserId (citizen). Do not use
+    // the authenticated monitor as ticket owner.
+    if (!args.createdByUserId && !user) {
       const clerkUserId = args.whatsappPhone
         ? `guest_whatsapp_${args.whatsappPhone}`
         : "guest_" + Date.now();
@@ -95,12 +116,14 @@ export async function createTicketRecord(ctx, args) {
         }));
       }
     }
+    const createdBy =
+      args.createdByUserId ?? user?._id ?? guestUserId!;
     const ticketId = await ctx.db.insert("tickets", {
       title: args.title,
       description: args.description,
       ticketNumber,
       status: "open",
-      createdBy: user?._id ?? guestUserId!,
+      createdBy,
       assignedMDA: assignedMDAId,
       assignedAgent: undefined,
       fullName: args.fullName,
@@ -116,6 +139,11 @@ export async function createTicketRecord(ctx, args) {
       updatedAt: Date.now(),
       source: args.source ?? "web",
       whatsappPhone: args.whatsappPhone,
+      submittedByFieldMonitorId: args.submittedByFieldMonitorId,
+      locationId: args.locationId,
+      trackingToken: args.trackingToken,
+      clientId: args.clientId,
+      escalatedFromFeedbackId: args.escalatedFromFeedbackId,
     });
     const allAdmins = await ctx.db
       .query("users")
@@ -200,7 +228,7 @@ export async function createTicketRecord(ctx, args) {
           return;
         }
         emailed.add(to.toLowerCase());
-        await ctx.scheduler.runAfter(0, api.sendEmail.sendEmail, {
+        await ctx.scheduler.runAfter(0, internal.sendEmail.sendEmailInternal, {
           to,
           subject,
           html,
@@ -293,7 +321,7 @@ export const checkAndSendReminder = mutation({
         </div>
       </div>
     `;
-    await ctx.scheduler.runAfter(0, api.email.sendEmail, {
+    await ctx.scheduler.runAfter(0, internal.email.sendEmail, {
       to: mdaUser.email,
       subject: `Reminder: Update Ticket #${ticket.ticketNumber}`,
       html: emailTemplate,
@@ -394,18 +422,52 @@ export const getAllTickets = query({
     mdas.forEach((mda) => {
       if (mda) mdaMap[mda._id] = mda.name;
     });
-    return tickets.map((ticket) => ({
-      ...ticket,
-      assignedMDA: ticket.assignedMDA,
-      assignedMDAName: ticket.assignedMDA
-        ? mdaMap[ticket.assignedMDA] || "Unassigned"
-        : "Unassigned",
-      createdByUser: userMap[ticket.createdBy] || {
-        firstName: "Unknown",
-        lastName: "",
-        imageUrl: "",
-      },
-    }));
+    const locationIds = [
+      ...new Set(
+        tickets
+          .map((ticket) => ticket.locationId)
+          .filter((id): id is Id<"locations"> => !!id),
+      ),
+    ];
+    const locations = await Promise.all(
+      locationIds.map((locationId) => ctx.db.get(locationId)),
+    );
+    const locationMap: Record<string, string> = {};
+    locations.forEach((location) => {
+      if (location) {
+        locationMap[location._id] = location.name;
+      }
+    });
+    const isAdmin = user.role === "admin";
+    return tickets.map((ticket) => {
+      const fieldMonitorLocation = ticket.locationId
+        ? locationMap[ticket.locationId] || null
+        : null;
+      // Web / WhatsApp tickets store citizen location in `state` (and optional `location`).
+      const reportedLocation =
+        ticket.state?.trim() || ticket.location?.trim() || null;
+      const {
+        source,
+        submittedByFieldMonitorId,
+        ...ticketWithoutSource
+      } = ticket;
+      return {
+        ...(isAdmin ? ticket : ticketWithoutSource),
+        assignedMDA: ticket.assignedMDA,
+        assignedMDAName: ticket.assignedMDA
+          ? mdaMap[ticket.assignedMDA] || "Unassigned"
+          : "Unassigned",
+        locationName: fieldMonitorLocation || reportedLocation,
+        ...(isAdmin
+          ? { source, submittedByFieldMonitorId }
+          : {}),
+        createdByUser: userMap[ticket.createdBy] || {
+          firstName: "Unknown",
+          lastName: "",
+          imageUrl: "",
+        },
+      };
+    });
   },
 });
 
@@ -503,12 +565,22 @@ export const updateTicketStatus = mutation({
         </div>
       `;
     }
+    const trackHref = ticket.trackingToken
+      ? trackingUrlForToken(ticket.trackingToken)
+      : `https://www.pebec.gov.ng/user/tickets/${ticket.ticketNumber}`;
+    const trackLabel = ticket.trackingToken
+      ? "Track your complaint"
+      : "View Ticket";
     emailBody += `
-        <p>You can check the latest updates by logging into your dashboard.</p>
+        <p>${
+          ticket.trackingToken
+            ? "You can check the latest updates and reply using your secure tracking link (no login required)."
+            : "You can check the latest updates by logging into your dashboard."
+        }</p>
         <div style="text-align: center; margin-top: 20px;">
-          <a href="https://www.pebec.gov.ng/user/tickets/${ticket.ticketNumber}" 
+          <a href="${trackHref}" 
             style="background-color: #0047AB; color: white; padding: 12px 20px; text-decoration: none; font-size: 16px; border-radius: 5px;">
-            View Ticket
+            ${trackLabel}
           </a>
         </div>
       </div>
@@ -520,7 +592,7 @@ export const updateTicketStatus = mutation({
       </div>
     </div>
     `;
-    await ctx.scheduler.runAfter(0, api.email.sendEmail, {
+    await ctx.scheduler.runAfter(0, internal.email.sendEmail, {
       to: ticket.email,
       subject: `Update on Your Ticket #${ticket.ticketNumber}`,
       html: emailBody,
@@ -540,6 +612,7 @@ export const getTicketById = query({
   handler: async (ctx, { ticketId }) => {
     const ticket = await ctx.db.get(ticketId);
     if (!ticket) throw new Error("Ticket not found");
+    await assertCanAccessTicket(ctx, ticket);
     const mda = ticket.assignedMDA
       ? await ctx.db.get(ticket.assignedMDA)
       : null;
@@ -549,14 +622,85 @@ export const getTicketById = query({
       .withIndex("byTicket", (q) => q.eq("ticketId", ticketId))
       .order("desc")
       .collect();
-    const user = await ctx.db.get(ticket.createdBy);
+    const creator = await ctx.db.get(ticket.createdBy);
+    let submittedByFieldMonitorName: string | null = null;
+    if (ticket.submittedByFieldMonitorId) {
+      const monitor = await ctx.db.get(ticket.submittedByFieldMonitorId);
+      if (monitor) {
+        submittedByFieldMonitorName =
+          `${monitor.firstName || ""} ${monitor.lastName || ""}`.trim() ||
+          monitor.email ||
+          "Field Monitor";
+      }
+    }
+    let locationName: string | null = null;
+    if (ticket.locationId) {
+      const location = await ctx.db.get(ticket.locationId);
+      locationName = location
+        ? `${location.name}${location.state ? ` — ${location.state}` : ""}`
+        : null;
+    }
     return {
       ...ticket,
       assignedMDAName: mdaName,
       comments,
       supportingDocuments: ticket.supportingDocuments ?? [],
-      clerkUserId: user?.clerkUserId ?? null,
-      businessName: user?.businessName ?? ticket.businessName ?? "",
+      clerkUserId: creator?.clerkUserId ?? null,
+      businessName: creator?.businessName ?? ticket.businessName ?? "",
+      submittedByFieldMonitorName,
+      locationName,
+    };
+  },
+});
+
+/**
+ * Guest status-check detail view. Requires the same ticketNumber + email/phone
+ * verification as getPublicTicketByReference. Returns only citizen-safe fields.
+ */
+export const getGuestTicketDetails = query({
+  args: {
+    ticketNumber: v.string(),
+    email: v.optional(v.string()),
+    phoneNumber: v.optional(v.string()),
+  },
+  handler: async (ctx, { ticketNumber, email, phoneNumber }) => {
+    if (!email && !phoneNumber) {
+      throw new Error("Email or phone number is required.");
+    }
+    const ticket = await ctx.db
+      .query("tickets")
+      .withIndex("byTicketNumber", (q) => q.eq("ticketNumber", ticketNumber))
+      .first();
+    if (!ticket) return null;
+    if (!publicTicketContactMatches(ticket, email, phoneNumber)) {
+      return null;
+    }
+    const mda = ticket.assignedMDA
+      ? await ctx.db.get(ticket.assignedMDA)
+      : null;
+    const supportingDocuments = ticket.supportingDocuments ?? [];
+    const supportingDocumentUrls = (
+      await Promise.all(
+        supportingDocuments.map((storageId) => ctx.storage.getUrl(storageId)),
+      )
+    ).filter((url): url is string => Boolean(url));
+    return {
+      _id: ticket._id,
+      ticketNumber: ticket.ticketNumber,
+      title: ticket.title,
+      description: ticket.description,
+      status: ticket.status,
+      fullName: ticket.fullName,
+      email: ticket.email,
+      phoneNumber: ticket.phoneNumber,
+      incidentDate: ticket.incidentDate,
+      state: ticket.state,
+      address: ticket.address,
+      resolutionNote: ticket.resolutionNote,
+      createdAt: ticket.createdAt,
+      assignedMDAName: mda?.name || "Unassigned",
+      supportingDocuments,
+      supportingDocumentUrls,
     };
   },
 });
@@ -568,14 +712,16 @@ export const addTicketComment = mutation({
     content: v.string(),
   },
   handler: async (ctx, { ticketId, authorId, content }) => {
+    const ticket = await ctx.db.get(ticketId);
+    if (!ticket) throw new Error("Ticket not found");
+    const user = await assertCanAccessTicket(ctx, ticket);
     await ctx.db.insert("ticket_comments", {
       ticketId,
-      authorId,
+      authorId: authorId ?? user._id,
       content,
       createdAt: Date.now(),
     });
-    const ticket = await ctx.db.get(ticketId);
-    if (ticket && !ticket.firstResponseAt) {
+    if (!ticket.firstResponseAt) {
       await ctx.db.patch(ticketId, {
         firstResponseAt: Date.now(),
       });
@@ -583,6 +729,7 @@ export const addTicketComment = mutation({
   },
 });
 
+/** Left unauthenticated: guest Report Gov + public uploaders need it. Validated in saveUploadedFile / createTicketRecord. */
 export const generateUploadUrl = mutation({
   args: {},
   handler: async (ctx) => {
@@ -590,11 +737,29 @@ export const generateUploadUrl = mutation({
   },
 });
 
+/**
+ * Resolve a storage URL. Guests must use getGuestTicketDetails (embeds URLs).
+ * Authenticated callers need ticket access (pass ticketId) or a portal role that
+ * uses materials/reports downloaders.
+ */
 export const getStorageUrl = mutation({
   args: {
     storageId: v.id("_storage"),
+    ticketId: v.optional(v.id("tickets")),
   },
-  handler: async (ctx, { storageId }) => {
+  handler: async (ctx, { storageId, ticketId }) => {
+    const user = await getCurrentUserOrThrow(ctx);
+    if (ticketId) {
+      const ticket = await ctx.db.get(ticketId);
+      if (!ticket) throw new Error("Ticket not found");
+      await assertCanAccessTicket(ctx, ticket);
+      return await ctx.storage.getUrl(storageId);
+    }
+    if (!canResolveArbitraryStorageUrl(user.role)) {
+      throw new Error(
+        "Unauthorized: ticket access or privileged role required for storage URLs",
+      );
+    }
     return await ctx.storage.getUrl(storageId);
   },
 });
@@ -656,6 +821,13 @@ export const getTicketsByMda = query({
     mdaId: v.id("mdas"),
   },
   handler: async (ctx, { mdaId }) => {
+    const user = await getCurrentUserOrThrow(ctx);
+    const privileged =
+      user.role &&
+      (PRIVILEGED_TICKET_ROLES as readonly string[]).includes(user.role);
+    if (!privileged && !(user.role === "mda" && user.mdaId === mdaId)) {
+      throw new Error("Unauthorized: You do not have access to these tickets.");
+    }
     const tickets = await ctx.db
       .query("tickets")
       .withIndex("byMDA", (q) => q.eq("assignedMDA", mdaId))
@@ -824,9 +996,9 @@ export const cancelTicket = mutation({
     ticketId: v.id("tickets"),
   },
   handler: async (ctx, { ticketId }) => {
-    const user = await getCurrentUserOrThrow(ctx);
     const ticket = await ctx.db.get(ticketId);
     if (!ticket) throw new Error("Ticket not found.");
+    const user = await assertCanAccessTicket(ctx, ticket);
     await ctx.db.patch(ticketId, {
       status: "closed",
       updatedAt: Date.now(),
@@ -878,9 +1050,9 @@ export const reopenTicket = mutation({
     ticketId: v.id("tickets"),
   },
   handler: async (ctx, { ticketId }) => {
-    const user = await getCurrentUserOrThrow(ctx);
     const ticket = await ctx.db.get(ticketId);
     if (!ticket) throw new Error("Ticket not found.");
+    const user = await assertCanAccessTicket(ctx, ticket);
     await ctx.db.patch(ticketId, {
       status: "open",
       updatedAt: Date.now(),
@@ -932,10 +1104,23 @@ export const deleteTicket = mutation({
     ticketId: v.id("tickets"),
   },
   handler: async (ctx, { ticketId }) => {
+    const admin = await assertAdminTicketOp(ctx);
     const ticket = await ctx.db.get(ticketId);
     if (!ticket) return;
     if (ticket.status === "closed") {
       await ctx.db.delete(ticketId);
+      await logAuditEvent(ctx, {
+        action: "ticket.deleted",
+        category: "ticket",
+        summary: `Deleted closed ticket ${ticket.ticketNumber}`,
+        actor: admin,
+        target: {
+          type: "ticket",
+          id: ticketId,
+          label: ticket.ticketNumber,
+        },
+        metadata: { status: ticket.status, via: "deleteTicket" },
+      });
     }
   },
 });
@@ -945,13 +1130,14 @@ export const deleteTicketMutation = mutation({
     ticketId: v.id("tickets"),
   },
   handler: async (ctx, { ticketId }) => {
+    const admin = await assertAdminTicketOp(ctx);
     const ticket = await ctx.db.get(ticketId);
     if (!ticket) {
       console.log(`⚠ Ticket ${ticketId} not found or already deleted.`);
       return;
     }
-    const user = await ctx.db.get(ticket.createdBy);
-    if (!user) {
+    const creator = await ctx.db.get(ticket.createdBy);
+    if (!creator) {
       console.log(`⚠ User who created ticket ${ticketId} not found.`);
       return;
     }
@@ -991,9 +1177,9 @@ export const deleteTicketMutation = mutation({
       .withIndex("byRole", (q) => q.eq("role", "admin"))
       .collect();
     const adminsDelete = filterAdminsForNotifications(allAdminsDelete);
-    for (const admin of adminsDelete) {
+    for (const adminUser of adminsDelete) {
       await ctx.db.insert("notifications", {
-        userId: admin._id,
+        userId: adminUser._id,
         ticketId,
         message: `A ticket (#${ticket.ticketNumber}) has been deleted.`,
         isRead: false,
@@ -1001,10 +1187,10 @@ export const deleteTicketMutation = mutation({
         type: "ticket_deleted",
       });
     }
-    await ctx.scheduler.runAfter(0, api.sendEmail.sendEmail, {
-      to: user.email,
+    await ctx.scheduler.runAfter(0, internal.sendEmail.sendEmailInternal, {
+      to: creator.email,
       subject: `Your Ticket #${ticket.ticketNumber} Has Been Deleted`,
-      html: `<p>Dear ${user.firstName || user.email},</p><p>Your support ticket <strong>#${ticket.ticketNumber}</strong> has been deleted.</p>`,
+      html: `<p>Dear ${creator.firstName || creator.email},</p><p>Your support ticket <strong>#${ticket.ticketNumber}</strong> has been deleted.</p>`,
     });
     if (ticket.assignedMDA) {
       const mdaUser = await ctx.db
@@ -1012,20 +1198,36 @@ export const deleteTicketMutation = mutation({
         .withIndex("byMdaId", (q) => q.eq("mdaId", ticket.assignedMDA))
         .first();
       if (mdaUser) {
-        await ctx.scheduler.runAfter(0, api.sendEmail.sendEmail, {
+        await ctx.scheduler.runAfter(0, internal.sendEmail.sendEmailInternal, {
           to: mdaUser.email,
           subject: `Ticket #${ticket.ticketNumber} Assigned to Your MDA Has Been Deleted`,
           html: `<p>A ticket assigned to your MDA (${ticket.assignedMDA}) has been deleted.</p>`,
         });
       }
     }
-    for (const admin of adminsDelete) {
-      await ctx.scheduler.runAfter(0, api.sendEmail.sendEmail, {
-        to: admin.email,
+    for (const adminUser of adminsDelete) {
+      await ctx.scheduler.runAfter(0, internal.sendEmail.sendEmailInternal, {
+        to: adminUser.email,
         subject: `Ticket #${ticket.ticketNumber} Has Been Deleted`,
         html: `<p>Ticket #${ticket.ticketNumber} has been deleted by an administrator.</p>`,
       });
     }
+    await logAuditEvent(ctx, {
+      action: "ticket.deleted",
+      category: "ticket",
+      summary: `Deleted ticket ${ticket.ticketNumber}`,
+      actor: admin,
+      target: {
+        type: "ticket",
+        id: ticketId,
+        label: ticket.ticketNumber,
+      },
+      metadata: {
+        status: ticket.status,
+        via: "deleteTicketMutation",
+        createdBy: ticket.createdBy,
+      },
+    });
     await ctx.db.delete(ticketId);
     console.log(`✅ Ticket ${ticket.ticketNumber} has been deleted.`);
   },
@@ -1121,6 +1323,22 @@ export const getMDAReports = query({
     mdaIds: v.array(v.id("mdas")),
   },
   handler: async (ctx, { fromDate, toDate, mdaIds }) => {
+    const user = await getCurrentUserOrThrow(ctx);
+    const allowedRoles = [
+      "admin",
+      "staff",
+      "president",
+      "vice_president",
+      "mda",
+    ];
+    if (!user.role || !allowedRoles.includes(user.role)) {
+      throw new Error("Unauthorized");
+    }
+    if (user.role === "mda") {
+      if (!user.mdaId || !mdaIds.every((id) => id === user.mdaId)) {
+        throw new Error("Unauthorized: MDA users can only query their own MDA.");
+      }
+    }
     const tickets = await ctx.db
       .query("tickets")
       .filter((q) =>
@@ -1193,6 +1411,13 @@ export const getTicketsByUserId = query({
     userId: v.id("users"),
   },
   handler: async (ctx, { userId }) => {
+    const currentUser = await getCurrentUserOrThrow(ctx);
+    const privileged =
+      currentUser.role &&
+      (PRIVILEGED_TICKET_ROLES as readonly string[]).includes(currentUser.role);
+    if (!privileged && currentUser._id !== userId) {
+      throw new Error("Unauthorized: You can only view your own tickets.");
+    }
     const tickets = await ctx.db
       .query("tickets")
       .withIndex("byUser", (q) => q.eq("createdBy", userId))
@@ -1449,6 +1674,7 @@ export const saveUploadedFile = mutation({
     fileName: v.string(),
   },
   handler: async (ctx, args) => {
+    await assertValidUploadedFile(ctx, args.storageId);
     await ctx.db.insert("uploaded_files", {
       storageId: args.storageId,
       fileName: args.fileName,
@@ -1774,19 +2000,20 @@ export const getPublicTicketByReference = query({
       .withIndex("byTicketNumber", (q) => q.eq("ticketNumber", ticketNumber))
       .first();
     if (!ticket) return null;
-    const isEmailMatch =
-      email && ticket.email?.toLowerCase() === email.toLowerCase();
-    const isPhoneMatch = phoneNumber && ticket.phoneNumber === phoneNumber;
-    if (isEmailMatch || isPhoneMatch) {
-      const mda = ticket.assignedMDA
-        ? await ctx.db.get(ticket.assignedMDA)
-        : null;
-      return {
-        ...ticket,
-        assignedMDAName: mda?.name || "Unassigned",
-      };
+    if (!publicTicketContactMatches(ticket, email, phoneNumber)) {
+      return null;
     }
-    return null;
+    const mda = ticket.assignedMDA
+      ? await ctx.db.get(ticket.assignedMDA)
+      : null;
+    // Citizen-safe summary only (full detail via getGuestTicketDetails).
+    return {
+      _id: ticket._id,
+      ticketNumber: ticket.ticketNumber,
+      status: ticket.status,
+      createdAt: ticket.createdAt,
+      assignedMDAName: mda?.name || "Unassigned",
+    };
   },
 });
 
@@ -2242,7 +2469,7 @@ export const sendOverdueTicketReminderToCreator = mutation({
     `;
 
     try {
-      await ctx.scheduler.runAfter(0, api.email.sendEmail, {
+      await ctx.scheduler.runAfter(0, internal.email.sendEmail, {
         to: creator.email,
         subject: `Overdue Ticket Reminder: ${ticket.ticketNumber}`,
         html: emailTemplate,

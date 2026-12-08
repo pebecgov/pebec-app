@@ -31,7 +31,8 @@ const roleValidator = v.union(
   v.literal("vice_president"),
   v.literal("world_bank"),
   v.literal("ngf"),
-  v.literal("dmo")
+  v.literal("dmo"),
+      v.literal("field_monitor")
 );
 
 export const addSaberMaterial = mutation({

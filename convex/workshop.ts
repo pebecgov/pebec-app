@@ -1,6 +1,6 @@
 import { v } from "convex/values";
 import { mutation, query } from "./_generated/server";
-import { api } from "./_generated/api";
+import { api, internal } from "./_generated/api";
 
 // Register for the Strategic Engagement workshop
 export const registerWorkshop = mutation({
@@ -64,7 +64,7 @@ export const registerWorkshop = mutation({
         <p>Best regards,<br>PEBEC Team</p>
       `;
       
-      await ctx.scheduler.runAfter(0, api.sendEmail.sendEmail, {
+      await ctx.scheduler.runAfter(0, internal.sendEmail.sendEmailInternal, {
         to: args.email,
         subject: "Workshop Registration Confirmed - Strategic Engagement Workshop",
         html: htmlContent

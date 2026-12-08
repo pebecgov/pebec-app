@@ -226,6 +226,13 @@ export default function Sidebar({
     icon: <CalendarDaysIcon className="min-w-[20px] min-h-[20px] w-5 h-5" />,
     path: "/staff/attendance"
   }] : []),
+  // Single entry — Capture / Entries / Pending are in-page tabs so offline
+  // staff can switch without App Router navigations (which bounce to /).
+  ...(allowed.includes("/field_monitor") ? [{
+    name: "Field Monitor",
+    icon: <MapPinIcon className="min-w-[20px] min-h-[20px] w-5 h-5" />,
+    path: "/staff/field-monitor",
+  }] : []),
   ...lettersAndLeaveMenu,
   ];
 
@@ -421,6 +428,13 @@ export default function Sidebar({
       if (section.path === "/staff/attendance" && hasAttendanceAssignment) {
         return section;
       }
+      // Field Monitor is granted as `/field_monitor` but lives under /staff/...
+      if (
+        section.path === "/staff/field-monitor" &&
+        allowed.includes("/field_monitor")
+      ) {
+        return section;
+      }
       return allowed.includes(section.path!) ? section : null;
     }
     const leaveAttendancePaths = new Set([
@@ -430,7 +444,11 @@ export default function Sidebar({
       "/staff/meetings",
     ]);
     const visibleItems = section.children.filter(
-      (item) => allowed.includes(item.path) || leaveAttendancePaths.has(item.path)
+      (item) =>
+        allowed.includes(item.path) ||
+        leaveAttendancePaths.has(item.path) ||
+        (allowed.includes("/field_monitor") &&
+          item.path.startsWith("/staff/field-monitor")),
     );
     return visibleItems.length > 0 ? {
       ...section,
@@ -469,7 +487,7 @@ export default function Sidebar({
               </Link>)}
             </div>}
           </> : <Link href={section.path} onClick={handleCloseSidebar}>
-            <div className={`flex items-center p-4 rounded-lg cursor-pointer hover:bg-gray-100 transition-all duration-300 ${pathname === section.path ? "bg-green-500 text-white" : ""}`}>
+            <div className={`flex items-center p-4 rounded-lg cursor-pointer hover:bg-gray-100 transition-all duration-300 ${pathname === section.path || (section.path === "/staff/field-monitor" && pathname?.startsWith("/staff/field-monitor")) ? "bg-green-500 text-white" : ""}`}>
               {section.icon}
               <span className={`ml-4 whitespace-nowrap ${isOpen ? "block" : "hidden"}`}>{section.name}</span>
             </div>

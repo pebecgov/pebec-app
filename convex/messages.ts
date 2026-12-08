@@ -4,7 +4,7 @@ import { v } from "convex/values";
 import { mutation, query } from "./_generated/server";
 import { Id } from "./_generated/dataModel";
 import { encryptMessage, decryptMessage } from "../lib/encryption";
-import { api } from "./_generated/api";
+import { api, internal } from "./_generated/api";
 
 // Get all conversations for a user
 export const getUserConversations = query({
@@ -203,7 +203,7 @@ export const sendMessage = mutation({
             </div>
           `;
 
-          await ctx.scheduler.runAfter(0, api.sendEmail.sendEmail, {
+          await ctx.scheduler.runAfter(0, internal.sendEmail.sendEmailInternal, {
             to: recipientEmail,
             subject,
             html,

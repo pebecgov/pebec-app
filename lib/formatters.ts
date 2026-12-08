@@ -19,7 +19,8 @@ export function formatRole(role: string): string {
     "world_bank": "World Bank",
     "saber_agent": "Saber Agent",
     "ngf": "NGF",
-    "dmo": "DMO"
+    "dmo": "DMO",
+    "field_monitor": "Field Monitor",
   };
 
   // Check if we have a special mapping

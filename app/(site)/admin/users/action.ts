@@ -14,6 +14,8 @@ export async function setRole(formData: FormData) {
   }
   const client = await clerkClient();
   const id = formData.get("id") as string;
+  // `Roles` includes field_monitor. Location assignment is Convex-only
+  // (users.locationId) — do not put locationId in Clerk publicMetadata.
   const role = formData.get("role") as Roles;
   const stream = formData.get("staffStream") as StaffStream | null;
   const metadata: Record<string, any> = {

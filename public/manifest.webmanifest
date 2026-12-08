@@ -1,0 +1,25 @@
+{
+  "name": "PEBEC Field Monitor",
+  "short_name": "Field Monitor",
+  "description": "Offline-capable Field Monitor capture for PEBEC ReportGov",
+  "start_url": "/field_monitor",
+  "scope": "/field_monitor/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#f3f4f6",
+  "theme_color": "#007D53",
+  "icons": [
+    {
+      "src": "/images/logo/logo_pebec1.PNG",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/images/logo/logo_pebec1.PNG",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

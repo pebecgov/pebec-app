@@ -61,6 +61,7 @@ const MobileMenu = () => {
     userRole === "auditor" ? "/auditor" : 
     userRole === "saber_agent" ? "/saber_agent" : 
     userRole === "world_bank" ? "/world_bank" : 
+    userRole === "field_monitor" ? "/field_monitor" :
     "/reportgov";
   const userRoleText = userRole === "staff" && staffStream === "investments" ? "High Impact Dashboard" : 
     userRole === "staff" && staffStream === "receptionist" ? "Reception Desk" : 
@@ -75,6 +76,7 @@ const MobileMenu = () => {
     userRole === "president" ? "President Dashboard" : 
     userRole === "saber_agent" ? "Saber Dashboard" : 
     userRole === "world_bank" ? "World Bank DLI Status" : 
+    userRole === "field_monitor" ? "Field Monitor" :
     "Dashboard";
   const handleReportGovClick = () => {
     if (!user) {

@@ -15,6 +15,12 @@ const isPublicRoute = createRouteMatcher([
   "/attend(.*)",
   // Public event agenda / files / socials page
   "/event(.*)",
+  // Public Field Monitor / ReportGov tracking links (tokenized)
+  "/track(.*)",
+  // PWA assets for Field Monitor offline shell (must load without a session)
+  "/manifest.webmanifest",
+  "/field_monitor/sw.js",
+  "/field_monitor/swe-worker(.*)",
 ]);
 const isWhatsAppWebhookRoute = createRouteMatcher(["/api/whatsapp/webhook(.*)"]);
 const isAdminRoute = createRouteMatcher(["/admin(.*)"]);
@@ -33,6 +39,8 @@ const isVicePresidentRoute = createRouteMatcher(["/vice_president(.*)"]);
 const issaberAgent = createRouteMatcher(["/saber_agent(.*)"]);
 const isWorldBankRoute = createRouteMatcher(["/world_bank(.*)"]);
 const isDmoRoute = createRouteMatcher(["/dmo(.*)"]);
+const isFieldMonitorRoute = createRouteMatcher(["/field_monitor(.*)"]);
+const isChatRoute = createRouteMatcher(["/chat(.*)"]);
 
 export default clerkMiddleware(async (auth, req) => {
   // Meta webhook verification has no Clerk session. Skip auth entirely and
@@ -113,6 +121,14 @@ export default clerkMiddleware(async (auth, req) => {
     return NextResponse.redirect(new URL("/", req.url));
   }
   if (isVicePresidentRoute(req) && role !== "vice_president") {
+    return NextResponse.redirect(new URL("/", req.url));
+  }
+  // Dedicated Field Monitor PWA shell — staff with FM access use /staff/field-monitor.
+  if (isFieldMonitorRoute(req) && role !== "field_monitor") {
+    return NextResponse.redirect(new URL("/", req.url));
+  }
+  // Messaging UI is for internal portal roles only — not citizens or Field Monitors.
+  if (isChatRoute(req) && (role === "user" || role === "field_monitor" || !role)) {
     return NextResponse.redirect(new URL("/", req.url));
   }
 });

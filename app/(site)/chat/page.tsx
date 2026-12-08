@@ -7,14 +7,26 @@ import { useMutation, useQuery } from "convex/react";
 import { api } from "@/convex/_generated/api";
 import { Id } from "@/convex/_generated/dataModel";
 import { Button } from "@/components/ui/button";
+import Link from "next/link";
 
 export default function ChatPage() {
   const { user } = useUser();
   const convexUser = useQuery(api.users.getUserByClerkId, user?.id ? { clerkUserId: user.id } : "skip");
+  const chatDenied =
+    convexUser?.role === "user" || convexUser?.role === "field_monitor";
   const [activeConversation, setActiveConversation] = useState<Id<"conversations"> | null>(null);
-  const myConversations = useQuery(api.chat.listMyConversations, convexUser?._id ? { userId: convexUser._id } : "skip") || [];
-  const messages = useQuery(api.chat.listMessages, activeConversation ? { conversationId: activeConversation, limit: 200 } : "skip") || [];
-  const users = useQuery(api.users.getAllUsers) || [];
+  const myConversations = useQuery(
+    api.chat.listMyConversations,
+    convexUser?._id && !chatDenied ? { userId: convexUser._id } : "skip",
+  ) || [];
+  const messages = useQuery(
+    api.chat.listMessages,
+    activeConversation && !chatDenied
+      ? { conversationId: activeConversation, limit: 200 }
+      : "skip",
+  ) || [];
+  // Do not loosen getAllUsers — directory roles only; citizens/FM never call it.
+  const users = useQuery(api.users.getAllUsers, chatDenied ? "skip" : {}) || [];
 
   const sendMessage = useMutation(api.chat.sendMessage);
   const createConversation = useMutation(api.chat.createConversation);
@@ -27,10 +39,24 @@ export default function ChatPage() {
   const [selectedMembers, setSelectedMembers] = useState<string[]>([]);
 
   useEffect(() => {
-    if (activeConversation && convexUser?._id) {
+    if (activeConversation && convexUser?._id && !chatDenied) {
       markRead({ conversationId: activeConversation, userId: convexUser._id });
     }
-  }, [activeConversation, convexUser?._id]);
+  }, [activeConversation, convexUser?._id, chatDenied]);
+
+  if (convexUser && chatDenied) {
+    return (
+      <div className="mx-auto max-w-lg p-8 text-center">
+        <h1 className="text-xl font-semibold text-gray-900">Messaging unavailable</h1>
+        <p className="mt-2 text-sm text-gray-600">
+          Chat is not available for your account type.
+        </p>
+        <Button asChild className="mt-4">
+          <Link href="/">Go home</Link>
+        </Button>
+      </div>
+    );
+  }
 
   const handleSend = async () => {
     if (!activeConversation || !convexUser?._id) return;
