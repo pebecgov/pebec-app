@@ -18,8 +18,6 @@ const DASHBOARD_REPORT_EXCLUDED_MDA_NAMES = [
   "Office of the Head of Service of the Federation",
   "Secretary to the Government of the Federation",
   "Office of the Secretary to the Government of the Federation",
-  "Joint Tax Board",
-  "Joint Revenue Board",
   "Ministry of Budget and Economic Planning",
   "Ministry of Interior",
   "Federal Ministry of Interior",
