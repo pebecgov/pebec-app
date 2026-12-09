@@ -8,7 +8,7 @@ const screenValidator = v.union(
   v.literal("stage")
 );
 
-const DG_EMAILS = new Set(["elvershdev@gmail.com"]);
+const DG_EMAILS = new Set(["zahrah.mustaphaaudu@pebec.gov.ng"]);
 
 function formatSenderName(user: {
   firstName?: string;
