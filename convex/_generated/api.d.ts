@@ -39,6 +39,7 @@ import type * as dli from "../dli.js";
 import type * as dmo_reports from "../dmo_reports.js";
 import type * as email from "../email.js";
 import type * as eventAttendance from "../eventAttendance.js";
+import type * as eventChat from "../eventChat.js";
 import type * as eventFields from "../eventFields.js";
 import type * as eventGuests from "../eventGuests.js";
 import type * as events from "../events.js";
@@ -181,6 +182,7 @@ declare const fullApi: ApiFromModules<{
   dmo_reports: typeof dmo_reports;
   email: typeof email;
   eventAttendance: typeof eventAttendance;
+  eventChat: typeof eventChat;
   eventFields: typeof eventFields;
   eventGuests: typeof eventGuests;
   events: typeof events;

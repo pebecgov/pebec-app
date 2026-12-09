@@ -28,6 +28,7 @@ import {
   VipBadge,
 } from "./AttendancePrimitives";
 import { cn } from "@/lib/utils";
+import EventChatWidget from "./EventChatWidget";
 
 export default function StageScreen({
   eventId,
@@ -352,6 +353,8 @@ export default function StageScreen({
           {renderList(filteredAnnounced, "announced")}
         </TabsContent>
       </Tabs>
+
+      <EventChatWidget eventId={eventId} screen="stage" />
     </div>
   );
 }

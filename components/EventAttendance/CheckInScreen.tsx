@@ -39,6 +39,7 @@ import {
   VipBadge,
 } from "./AttendancePrimitives";
 import { cn } from "@/lib/utils";
+import EventChatWidget from "./EventChatWidget";
 
 export default function CheckInScreen({
   eventId,
@@ -755,6 +756,8 @@ export default function CheckInScreen({
         busy={undoBusy}
         onConfirm={confirmUndo}
       />
+
+      <EventChatWidget eventId={eventId} screen="checkIn" />
     </div>
   );
 }

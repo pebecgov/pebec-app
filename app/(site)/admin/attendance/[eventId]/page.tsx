@@ -14,6 +14,7 @@ import GuestList from "@/components/EventAttendance/GuestList";
 import GuestCsvImporter from "@/components/EventAttendance/GuestCsvImporter";
 import EventSettings from "@/components/EventAttendance/EventSettings";
 import EventPublicPageSettings from "@/components/EventAttendance/EventPublicPageSettings";
+import EventChatWidget from "@/components/EventAttendance/EventChatWidget";
 import {
   AttendanceLoadingState,
   MetricCard,
@@ -227,6 +228,7 @@ export default function AttendanceEventHubPage() {
           )}
         </div>
       </Tabs>
+      <EventChatWidget eventId={eventId} screen="admin" />
     </div>
   );
 }
