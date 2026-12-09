@@ -1983,6 +1983,26 @@ export default defineSchema({
     updatedBy: v.id("users"),
   }).index("by_event", ["eventId"]),
 
+  eventChatMessages: defineTable({
+    eventId: v.id("attendanceEvents"),
+    senderId: v.id("users"),
+    senderName: v.string(),
+    senderScreen: v.union(
+      v.literal("admin"),
+      v.literal("checkIn"),
+      v.literal("stage"),
+      v.literal("dg")
+    ),
+    body: v.string(),
+    createdAt: v.number(),
+  }).index("by_event_createdAt", ["eventId", "createdAt"]),
+
+  eventChatReads: defineTable({
+    eventId: v.id("attendanceEvents"),
+    userId: v.id("users"),
+    lastReadAt: v.number(),
+  }).index("by_event_user", ["eventId", "userId"]),
+
   /** Per-token attempt counters for public tracking endpoints. */
   tracking_rate_limits: defineTable({
     key: v.string(),
