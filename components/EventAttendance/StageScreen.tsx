@@ -339,15 +339,14 @@ export default function StageScreen({
   const filteredWaiting = filterRows(waitingRows);
   const filteredAnnounced = filterRows(announcedRows);
   const agendaItems = event.agendaItems ?? [];
-  const filteredAgenda = useMemo(() => {
-    const q = search.trim().toLowerCase();
-    if (!q) return agendaItems;
-    return agendaItems.filter((item) =>
-      `${item.title} ${item.detail} ${item.stageNote ?? ""}`
-        .toLowerCase()
-        .includes(q)
-    );
-  }, [agendaItems, search]);
+  const agendaQuery = search.trim().toLowerCase();
+  const filteredAgenda = agendaQuery
+    ? agendaItems.filter((item) =>
+        `${item.title} ${item.detail} ${item.stageNote ?? ""}`
+          .toLowerCase()
+          .includes(agendaQuery)
+      )
+    : agendaItems;
 
   const renderList = (
     rows: typeof waitingRows,
