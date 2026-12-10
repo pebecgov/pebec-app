@@ -517,8 +517,8 @@ export default function EventPublicPageSettings({
               <div>
                 <h3 className="text-base font-bold text-slate-900">Agenda</h3>
                 <p className="text-xs text-slate-500 mt-0.5">
-                  From time, optional To time, plus title and details. Public
-                  use hour, minute, and AM/PM.
+                  From and To times, plus title and details. Uses hour, minute,
+                  and AM/PM.
                 </p>
               </div>
               {!readOnly && (
@@ -552,6 +552,7 @@ export default function EventPublicPageSettings({
                         </Label>
                         <Time12Picker
                           disabled={readOnly}
+                          allowClear
                           value={item.time}
                           onChange={(next) =>
                             updateAgendaItem(index, { time: next })
@@ -560,7 +561,7 @@ export default function EventPublicPageSettings({
                       </div>
                       <div className="space-y-1 min-w-0">
                         <Label className="text-[11px] font-semibold text-slate-600">
-                          To (optional)
+                          To
                         </Label>
                         <Time12Picker
                           disabled={readOnly}
