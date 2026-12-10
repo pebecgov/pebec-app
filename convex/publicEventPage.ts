@@ -165,15 +165,19 @@ export const updateEventPageContent = mutation({
           (item) => item.time || item.timeTo || item.title || item.detail
         );
       for (const item of cleaned) {
-        if (!item.time) throw new Error("Each agenda row needs a From time");
         if (!item.title) throw new Error("Each agenda row needs a title");
-        if (item.timeTo && item.timeTo < item.time) {
+        if (item.time && item.timeTo && item.timeTo < item.time) {
           throw new Error(
             `"${item.title}" end time must be after the start time`
           );
         }
       }
-      cleaned.sort((a, b) => a.time.localeCompare(b.time));
+      cleaned.sort((a, b) => {
+        if (!a.time && !b.time) return 0;
+        if (!a.time) return 1;
+        if (!b.time) return -1;
+        return a.time.localeCompare(b.time);
+      });
       patch.agendaItems = cleaned;
     }
 

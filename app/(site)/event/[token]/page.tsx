@@ -96,8 +96,9 @@ function formatTime12(time: string) {
 
 function formatTimeRange(from: string, to?: string | null) {
   const start = formatTime12(from);
-  if (!to) return start;
-  return `${start} – ${formatTime12(to)}`;
+  const end = to ? formatTime12(to) : "";
+  if (start && end) return `${start} – ${end}`;
+  return start || end;
 }
 
 async function downloadFile(url: string, fileName: string) {
@@ -112,6 +113,66 @@ async function downloadFile(url: string, fileName: string) {
   a.click();
   a.remove();
   URL.revokeObjectURL(objectUrl);
+}
+
+function SocialMediaCard({
+  customSocialLinks,
+  delay = 0.05,
+}: {
+  customSocialLinks: Array<{ id: string; label: string; url: string }>;
+  delay?: number;
+}) {
+  return (
+    <motion.section
+      initial={{ opacity: 0, y: 18 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.5, delay }}
+      className="rounded-2xl sm:rounded-[28px] border border-white/80 bg-white/95 backdrop-blur-sm p-4 sm:p-8 shadow-[0_18px_40px_-30px_rgba(15,118,110,0.5)] space-y-3 sm:space-y-4"
+    >
+      <div>
+        <p className="text-[10px] sm:text-[11px] font-semibold tracking-[0.16em] uppercase text-emerald-700/80">
+          Stay connected
+        </p>
+        <h2 className="text-lg sm:text-2xl font-bold text-slate-900 mt-0.5 sm:mt-1">
+          Follow PEBEC
+        </h2>
+        <p className="text-xs sm:text-sm text-slate-500 mt-0.5 sm:mt-1">
+          Tap a logo to open our handle.
+        </p>
+      </div>
+      <div className="flex flex-wrap gap-2 sm:gap-3">
+        {PEBEC_SOCIALS.map((social) => {
+          const Icon = social.icon;
+          return (
+            <a
+              key={social.label}
+              href={social.href}
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label={social.label}
+              title={social.label}
+              className={`inline-flex h-10 w-10 sm:h-12 sm:w-12 items-center justify-center rounded-xl sm:rounded-2xl text-white shadow-sm transition-transform hover:-translate-y-0.5 ${social.className}`}
+            >
+              <Icon className="h-4 w-4 sm:h-5 sm:w-5" />
+            </a>
+          );
+        })}
+        {customSocialLinks.map((link) => (
+          <a
+            key={link.id}
+            href={link.url}
+            target="_blank"
+            rel="noopener noreferrer"
+            title={link.label}
+            className="inline-flex h-10 sm:h-12 items-center gap-1.5 sm:gap-2 rounded-xl sm:rounded-2xl border border-slate-200 bg-slate-50 px-3 sm:px-4 text-xs sm:text-sm font-semibold text-slate-700 hover:bg-white hover:border-green-200 hover:text-green-800 transition-colors"
+          >
+            <Link2 className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
+            {link.label}
+          </a>
+        ))}
+      </div>
+    </motion.section>
+  );
 }
 
 export default function PublicEventPage() {
@@ -197,6 +258,11 @@ export default function PublicEventPage() {
           </div>
         </motion.section>
 
+        <SocialMediaCard
+          customSocialLinks={page.customSocialLinks}
+          delay={0.05}
+        />
+
         <motion.section
           initial={{ opacity: 0, y: 18 }}
           animate={{ opacity: 1, y: 0 }}
@@ -238,10 +304,14 @@ export default function PublicEventPage() {
                   </span>
 
                   <div className="rounded-xl sm:rounded-2xl border border-emerald-100/50 bg-gradient-to-br from-emerald-50/45 via-white/90 to-green-50/25 px-3 py-2 sm:px-4 sm:py-3 hover:border-emerald-200/70 hover:bg-emerald-50/60 transition-colors">
-                    <span className="inline-flex items-center rounded-md bg-emerald-50/90 px-1.5 py-0.5 text-[9.5px] sm:text-[10.5px] font-medium tabular-nums tracking-tight text-emerald-700/90">
-                      {formatTimeRange(item.time, item.timeTo)}
-                    </span>
-                    <h3 className="mt-1 sm:mt-1.5 text-[13.5px] sm:text-[16px] font-semibold sm:font-medium text-slate-900 sm:text-slate-800 leading-snug">
+                    {formatTimeRange(item.time, item.timeTo) ? (
+                      <span className="inline-flex items-center rounded-md bg-emerald-50/90 px-1.5 py-0.5 text-[9.5px] sm:text-[10.5px] font-medium tabular-nums tracking-tight text-emerald-700/90">
+                        {formatTimeRange(item.time, item.timeTo)}
+                      </span>
+                    ) : null}
+                    <h3
+                      className={`${formatTimeRange(item.time, item.timeTo) ? "mt-1 sm:mt-1.5" : ""} text-[13.5px] sm:text-[16px] font-semibold sm:font-medium text-slate-900 sm:text-slate-800 leading-snug`}
+                    >
                       {item.title}
                     </h3>
                     {item.detail ? (
@@ -331,55 +401,10 @@ export default function PublicEventPage() {
           </motion.section>
         )}
 
-        <motion.section
-          initial={{ opacity: 0, y: 18 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.5, delay: 0.18 }}
-          className="rounded-2xl sm:rounded-[28px] border border-white/80 bg-white/95 backdrop-blur-sm p-4 sm:p-8 shadow-[0_18px_40px_-30px_rgba(15,118,110,0.5)] space-y-3 sm:space-y-4"
-        >
-          <div>
-            <p className="text-[10px] sm:text-[11px] font-semibold tracking-[0.16em] uppercase text-emerald-700/80">
-              Stay connected
-            </p>
-            <h2 className="text-lg sm:text-2xl font-bold text-slate-900 mt-0.5 sm:mt-1">
-              Follow PEBEC
-            </h2>
-            <p className="text-xs sm:text-sm text-slate-500 mt-0.5 sm:mt-1">
-              Tap a logo to open our handle.
-            </p>
-          </div>
-          <div className="flex flex-wrap gap-2 sm:gap-3">
-            {PEBEC_SOCIALS.map((social) => {
-              const Icon = social.icon;
-              return (
-                <a
-                  key={social.label}
-                  href={social.href}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  aria-label={social.label}
-                  title={social.label}
-                  className={`inline-flex h-10 w-10 sm:h-12 sm:w-12 items-center justify-center rounded-xl sm:rounded-2xl text-white shadow-sm transition-transform hover:-translate-y-0.5 ${social.className}`}
-                >
-                  <Icon className="h-4 w-4 sm:h-5 sm:w-5" />
-                </a>
-              );
-            })}
-            {page.customSocialLinks.map((link) => (
-              <a
-                key={link.id}
-                href={link.url}
-                target="_blank"
-                rel="noopener noreferrer"
-                title={link.label}
-                className="inline-flex h-10 sm:h-12 items-center gap-1.5 sm:gap-2 rounded-xl sm:rounded-2xl border border-slate-200 bg-slate-50 px-3 sm:px-4 text-xs sm:text-sm font-semibold text-slate-700 hover:bg-white hover:border-green-200 hover:text-green-800 transition-colors"
-              >
-                <Link2 className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
-                {link.label}
-              </a>
-            ))}
-          </div>
-        </motion.section>
+        <SocialMediaCard
+          customSocialLinks={page.customSocialLinks}
+          delay={0.18}
+        />
       </div>
     </div>
   );
