@@ -1,9 +1,14 @@
 import { v } from "convex/values";
 import { mutation, query } from "./_generated/server";
 import { Doc } from "./_generated/dataModel";
-import { generatePublicToken, requireAdmin } from "./attendanceLib";
+import {
+  generatePublicToken,
+  requireAdmin,
+  requireEventAccess,
+} from "./attendanceLib";
 
 type AgendaFile = NonNullable<Doc<"attendanceEvents">["agendaFiles"]>[number];
+type AgendaItem = NonNullable<Doc<"attendanceEvents">["agendaItems"]>[number];
 
 const MAX_AGENDA_FILES = 20;
 const MAX_CUSTOM_SOCIALS = 5;
@@ -150,15 +155,21 @@ export const updateEventPageContent = mutation({
       if (agendaItems.length > 50) {
         throw new Error("You can add up to 50 agenda items");
       }
+      const existingNoteById = new Map(
+        (event.agendaItems ?? []).map((item) => [item.id, item.stageNote])
+      );
       const cleaned = agendaItems
         .map((item, index) => {
+          const id = item.id.trim() || `agenda_${Date.now()}_${index}`;
           const timeTo = item.timeTo?.trim() || undefined;
+          const stageNote = existingNoteById.get(id);
           return {
-            id: item.id.trim() || `agenda_${Date.now()}_${index}`,
+            id,
             time: item.time.trim(),
             timeTo,
             title: item.title.trim(),
             detail: item.detail.trim(),
+            ...(stageNote ? { stageNote } : {}),
           };
         })
         .filter(
@@ -351,9 +362,51 @@ export const getPageByToken = query({
       name: event.name,
       date: event.date,
       venue: event.venue,
-      agendaItems: event.agendaItems ?? [],
+      agendaItems: ((event.agendaItems ?? []) as AgendaItem[]).map(
+        ({ id, time, timeTo, title, detail }) => ({
+          id,
+          time,
+          timeTo,
+          title,
+          detail,
+        })
+      ),
       files: files.filter((f) => f.url != null),
       customSocialLinks: event.customSocialLinks ?? [],
     };
+  },
+});
+
+/** Stage staff & Admin only: save a private note under an agenda item. */
+export const saveAgendaStageNote = mutation({
+  args: {
+    eventId: v.id("attendanceEvents"),
+    agendaItemId: v.string(),
+    note: v.string(),
+  },
+  handler: async (ctx, { eventId, agendaItemId, note }) => {
+    const { event } = await requireEventAccess(ctx, eventId, "stage");
+    if (event.status === "completed") {
+      throw new Error("Completed events cannot edit stage notes");
+    }
+
+    const items = event.agendaItems ?? [];
+    const index = items.findIndex((item) => item.id === agendaItemId);
+    if (index === -1) {
+      throw new Error("Agenda item not found");
+    }
+
+    const cleanedNote = note.trim() ? note : undefined;
+    const nextItems = items.map((item, i) => {
+      if (i !== index) return item;
+      const { stageNote: _prev, ...rest } = item;
+      return cleanedNote ? { ...rest, stageNote: cleanedNote } : rest;
+    });
+
+    await ctx.db.patch(eventId, {
+      agendaItems: nextItems,
+      updatedAt: Date.now(),
+    });
+    return { saved: true };
   },
 });

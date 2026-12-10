@@ -1840,6 +1840,8 @@ export default defineSchema({
           timeTo: v.optional(v.string()),
           title: v.string(),
           detail: v.string(),
+          /** Private note visible only on Stage & Admin screens (never on public event page). */
+          stageNote: v.optional(v.string()),
         })
       )
     ),
