@@ -17,14 +17,7 @@ interface GenerateStateRankingPDFParams {
   generatedAt?: Date;
 }
 
-/** Same bands as BFA league PDFs / Live Dashboard. */
-function percentageRgb(pct: number): [number, number, number] {
-  if (pct >= 90) return [22, 163, 74]; // green
-  if (pct >= 80) return [37, 99, 235]; // blue
-  if (pct >= 70) return [202, 138, 4]; // yellow
-  if (pct >= 60) return [234, 88, 12]; // orange
-  return [220, 38, 38]; // red
-}
+const SCORE_GREEN_RGB: [number, number, number] = [22, 163, 74];
 
 export async function generateStateRankingPDF({
   rankings,
@@ -78,21 +71,7 @@ export async function generateStateRankingPDF({
       align: "center",
     });
     doc.setTextColor(0, 0, 0);
-    yPosition += 8;
-
-    doc.setFontSize(12);
-    doc.setFont("helvetica", "normal");
-    doc.text(
-      `Generated: ${generatedAt.toLocaleDateString(undefined, {
-        year: "numeric",
-        month: "short",
-        day: "numeric",
-      })}`,
-      pageWidth / 2,
-      yPosition,
-      { align: "center" }
-    );
-    yPosition += 5;
+    yPosition += 6;
 
     if (indicatorKey) {
       doc.setFontSize(10);
@@ -144,10 +123,7 @@ export async function generateStateRankingPDF({
       margin: { left: 10, right: 10 },
       didParseCell: (data) => {
         if (data.section !== "body" || data.column.index !== 2) return;
-        const raw = String(data.cell.raw ?? "");
-        const pct = Number.parseFloat(raw.replace("%", ""));
-        if (!Number.isFinite(pct)) return;
-        data.cell.styles.textColor = percentageRgb(pct);
+        data.cell.styles.textColor = SCORE_GREEN_RGB;
       },
       didDrawPage: (data) => {
         doc.setFontSize(9);
