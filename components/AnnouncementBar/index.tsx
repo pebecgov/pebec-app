@@ -10,7 +10,7 @@ interface AnnouncementBarProps {
 
 const BAR_HEIGHT_PX = 48;
 /** Bump this key when the green announcement should reappear for users who dismissed an older one. */
-const GREEN_ANNOUNCEMENT_DISMISS_KEY = "announcementDismissed_v2_subnational_2025";
+const GREEN_ANNOUNCEMENT_DISMISS_KEY = "announcementDismissed_v3_subnational_2026";
 
 const AnnouncementBar = ({ onVisibilityChange }: AnnouncementBarProps) => {
   const [isVisible, setIsVisible] = useState(false);
@@ -56,7 +56,7 @@ const AnnouncementBar = ({ onVisibilityChange }: AnnouncementBarProps) => {
             <div className="max-w-7xl mx-auto flex items-center justify-between gap-4">
               <div className="flex-1 text-center">
                 <span className="inline-flex items-center gap-2 text-sm md:text-base font-medium">
-                  The 2025 Subnational Ease of Doing Business and Business Facilitation Act
+                  The 2026 Subnational Ease of Doing Business and Business Facilitation Act
                   Performance Report Now Available → Download Here
                 </span>
               </div>
